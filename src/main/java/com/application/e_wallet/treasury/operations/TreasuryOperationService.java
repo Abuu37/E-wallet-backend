@@ -101,8 +101,8 @@ public class TreasuryOperationService {
         UserEntity approver = userRepository.findById(approverUserId).orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
 
         String result = switch (op.getOpType()) {
-            case SWEEP -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_SWEEP, "Sweep revenue to the company bank");
-            case ADJUSTMENT_CHARGE -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_ADJUSTMENT, "Escrow correction: bank charge");
+            case SWEEP -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_SWEEP, "Sweep revenue to the company bank", com.application.e_wallet.transaction.entity.TransactionType.SWEEP);
+            case ADJUSTMENT_CHARGE -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_ADJUSTMENT, "Escrow correction: bank charge", com.application.e_wallet.transaction.entity.TransactionType.BANK_CHARGE);
             case ADJUSTMENT_PAY_IN -> payInToFunding(op, approver);
             case REVERSAL -> reverseTransfer(op, approver);
         };
@@ -138,7 +138,8 @@ public class TreasuryOperationService {
 
     // ====================================================================== the moves
     /** Revenue and escrow move together, so every wallet shilling stays backed by escrow. */
-    private String moveRevenueAndEscrow(TreasuryOperationEntity op, UserEntity approver, boolean up, LedgerTransactionType journalType, String description) {
+    private String moveRevenueAndEscrow(TreasuryOperationEntity op, UserEntity approver, boolean up, LedgerTransactionType journalType, String description,
+                                        com.application.e_wallet.transaction.entity.TransactionType moveType) {
         UUID revenueId = wallet(WalletType.REVENUE).getId();
         UUID escrowId = wallet(WalletType.ESCROW_BANK).getId();
         Map<UUID, WalletEntity> locked = lock(List.of(revenueId, escrowId));
@@ -163,6 +164,12 @@ public class TreasuryOperationService {
         ledgerService.postJournal(journalType, description + " (" + op.getOpRef() + ")", approver, lines);
         walletRepository.save(revenue);
         walletRepository.save(escrow);
+
+        transactionRepository.save(com.application.e_wallet.transaction.entity.TransactionEntity.builder()
+                .referenceNo(companyMoveReference(moveType == com.application.e_wallet.transaction.entity.TransactionType.SWEEP ? "SWP" : "BCH")).senderWallet(revenue).receiverWallet(escrow)
+                .amount(amount).fee(BigDecimal.ZERO).commission(BigDecimal.ZERO)
+                .transactionType(moveType.name())
+                .status(com.application.e_wallet.transaction.entity.TransactionStatus.COMPLETED.name()).build());
         return op.getOpRef();
     }
 
@@ -180,6 +187,11 @@ public class TreasuryOperationService {
                 new JournalLineRequest(escrowId, EntryType.DEBIT, amount), new JournalLineRequest(fundingId, EntryType.CREDIT, amount)));
         walletRepository.save(funding);
         walletRepository.save(escrow);
+        transactionRepository.save(com.application.e_wallet.transaction.entity.TransactionEntity.builder()
+                .referenceNo(companyMoveReference("CPI")).senderWallet(escrow).receiverWallet(funding)
+                .amount(amount).fee(BigDecimal.ZERO).commission(BigDecimal.ZERO)
+                .transactionType(com.application.e_wallet.transaction.entity.TransactionType.COMPANY_PAY_IN.name())
+                .status(com.application.e_wallet.transaction.entity.TransactionStatus.COMPLETED.name()).build());
         return op.getOpRef();
     }
 
@@ -242,6 +254,15 @@ public class TreasuryOperationService {
     }
 
     // ====================================================================== helpers
+    private String companyMoveReference(String prefix) {
+        String reference;
+        do {
+            reference = prefix + "-" + OffsetDateTime.now().format(DATE) + "-"
+                    + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        } while (transactionRepository.existsByReferenceNo(reference));
+        return reference;
+    }
+
     private WalletEntity wallet(WalletType type) {
         return walletRepository.findByWalletType(type).orElseThrow(() -> new IllegalStateException(type + " wallet not initialized"));
     }

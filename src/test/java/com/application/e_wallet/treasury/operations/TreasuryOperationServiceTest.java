@@ -171,6 +171,8 @@ class TreasuryOperationServiceTest {
         service.approve(op.getId(), approver.getId());
         assertThat(escrow.getBalance()).isEqualByComparingTo("1000000.00");
         assertThat(funding.getBalance()).isEqualByComparingTo("100000.00");
+        verify(transactionRepository).save(org.mockito.ArgumentMatchers.argThat((com.application.e_wallet.transaction.entity.TransactionEntity t) ->
+                "COMPANY_PAY_IN".equals(t.getTransactionType()) && "COMPLETED".equals(t.getStatus()) && t.getReferenceNo().startsWith("CPI-") && t.getSenderWallet() == escrow && t.getReceiverWallet() == funding));
         assertThat(revenue.getBalance()).isEqualByComparingTo("40000.00");
         verify(ledgerService).postJournal(eq(LedgerTransactionType.TREASURY_ADJUSTMENT), any(), eq(approver), any());
     }
@@ -181,6 +183,8 @@ class TreasuryOperationServiceTest {
         service.approve(op.getId(), approver.getId());
         assertThat(escrow.getBalance()).isEqualByComparingTo("895000.00");
         assertThat(revenue.getBalance()).isEqualByComparingTo("35000.00");
+        verify(transactionRepository).save(org.mockito.ArgumentMatchers.argThat((com.application.e_wallet.transaction.entity.TransactionEntity t) ->
+                "BANK_CHARGE".equals(t.getTransactionType()) && "COMPLETED".equals(t.getStatus()) && t.getReferenceNo().startsWith("BCH-") && t.getSenderWallet() == revenue && t.getReceiverWallet() == escrow));
     }
 
     @Test

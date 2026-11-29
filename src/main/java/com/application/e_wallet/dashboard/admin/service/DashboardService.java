@@ -78,10 +78,14 @@ public class DashboardService {
         );
     }
 
+    /** Moves of the company's own money. They have their own statements and do not count as customer activity. */
+    private static final java.util.Set<String> COMPANY_MOVES = java.util.Set.of("COMPANY_PAY_IN", "POOL_REFILL", "SWEEP", "BANK_CHARGE");
+
     TransactionMetrics buildTransactionMetrics(DashboardRange range, TransactionPeriod period) {
         DayWindow window = period.window();
         List<TransactionEntity> transactions = transactionRepository.findByStatusAndCreatedAtBetween(
-                TransactionStatus.COMPLETED.name(), window.start(), window.end());
+                TransactionStatus.COMPLETED.name(), window.start(), window.end()).stream()
+                .filter(t -> !COMPANY_MOVES.contains(t.getTransactionType())).toList();
 
         BigDecimal totalVolume = BigDecimal.ZERO;
         long totalCount = 0;

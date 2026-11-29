@@ -30,6 +30,7 @@ public class TreasuryController {
 
     private final TreasuryService treasuryService;
     private final TreasuryRequestService treasuryRequestService;
+    private final com.application.e_wallet.treasury.service.TreasuryStatementService statementService;
     private final com.application.e_wallet.common.idempotency.IdempotencyService idempotencyService;
 
     @GetMapping
@@ -37,6 +38,16 @@ public class TreasuryController {
     public ResponseEntity<ApiResponse<TreasuryOverviewResponse>> getOverview(Authentication authentication) {
         AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
         return ResponseEntity.ok(ok("Treasury overview retrieved successfully", treasuryService.getOverview(principal.email())));
+    }
+
+    /** A bank-style statement for one company wallet: ESCROW, REVENUE, COMPANY_FUNDING or COMMISSION. */
+    @GetMapping("/statement")
+    @PreAuthorize("hasAuthority('COMPANY_WALLET_VIEW')")
+    public ResponseEntity<ApiResponse<com.application.e_wallet.treasury.dto.StatementResponse>> getStatement(
+            @org.springframework.web.bind.annotation.RequestParam String wallet,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return ResponseEntity.ok(ok("Statement retrieved successfully", statementService.statement(wallet, from, to)));
     }
 
     @GetMapping("/journal")

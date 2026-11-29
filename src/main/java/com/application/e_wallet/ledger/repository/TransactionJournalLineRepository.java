@@ -20,6 +20,9 @@ public interface TransactionJournalLineRepository extends JpaRepository<Transact
     @EntityGraph(attributePaths = "journal")
     List<TransactionJournalLineEntity> findTop5ByWalletIdInOrderByJournal_CreatedAtDesc(List<UUID> walletIds);
 
+    @EntityGraph(attributePaths = "journal")
+    List<TransactionJournalLineEntity> findAllByWalletIdOrderByJournal_CreatedAtAscIdAsc(UUID walletId);
+
     @Query("SELECT COALESCE(SUM(l.amount), 0) FROM TransactionJournalLineEntity l WHERE l.entryType = :entryType")
     BigDecimal sumAmountByEntryType(@Param("entryType") EntryType entryType);
 }

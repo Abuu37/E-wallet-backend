@@ -258,6 +258,14 @@ class TreasuryServiceTest {
     }
 
     @Test
+    void aRefillLeavesATransactionsRowFromTheSourceWalletToThePool() {
+        treasuryService.fundCommission(new BigDecimal("300.00"), "launch", "COMPANY_FUNDING", adminUserId);
+
+        verify(transactionRepository).save(org.mockito.ArgumentMatchers.argThat((com.application.e_wallet.transaction.entity.TransactionEntity t) ->
+                "POOL_REFILL".equals(t.getTransactionType()) && "COMPLETED".equals(t.getStatus()) && t.getReferenceNo().startsWith("PLR-") && t.getSenderWallet() == fundingWallet && t.getReceiverWallet() == commissionWallet && t.getAmount().compareTo(new BigDecimal("300.00")) == 0));
+    }
+
+    @Test
     void refillFromCompanyFundingRejectsMoreThanTheFundingHolds() {
         assertThatThrownBy(() -> treasuryService.fundCommission(new BigDecimal("700.01"), "too much", "COMPANY_FUNDING", adminUserId))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Company funding");

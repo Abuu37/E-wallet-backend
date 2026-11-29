@@ -124,6 +124,15 @@ public class TreasuryService {
                 .status(com.application.e_wallet.transaction.entity.TransactionStatus.COMPLETED.name()).build());
     }
 
+    private String companyMoveReference(String prefix) {
+        String reference;
+        do {
+            reference = prefix + "-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-"
+                    + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        } while (transactionRepository.existsByReferenceNo(reference));
+        return reference;
+    }
+
     private String floatTopupReference() {
         String reference;
         do {
@@ -188,6 +197,12 @@ public class TreasuryService {
 
         walletRepository.save(revenueWallet);
         walletRepository.save(commissionWallet);
+        transactionRepository.save(com.application.e_wallet.transaction.entity.TransactionEntity.builder()
+                .referenceNo(companyMoveReference("PLR")).senderWallet(revenueWallet).receiverWallet(commissionWallet)
+                .amount(amount).fee(BigDecimal.ZERO).commission(BigDecimal.ZERO)
+                .transactionType(com.application.e_wallet.transaction.entity.TransactionType.POOL_REFILL.name())
+                .status(com.application.e_wallet.transaction.entity.TransactionStatus.COMPLETED.name()).build());
+
 
         // Anything the pool could not pay while it was empty is paid now, oldest first.
         commissionService.settleOwed(admin);
