@@ -47,6 +47,22 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             """)
     Page<TransactionEntity> findByWalletIdInWithWallets(@Param("walletIds") List<UUID> walletIds, Pageable pageable);
 
+    // One person's totals for the staff view. Money that moves between a person's own wallets is not counted.
+    @Query("SELECT COUNT(t) FROM TransactionEntity t WHERE t.senderWallet.id IN :ids OR t.receiverWallet.id IN :ids")
+    long countInvolving(@Param("ids") List<UUID> ids);
+
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0) FROM TransactionEntity t
+            WHERE t.status = 'COMPLETED' AND t.receiverWallet.id IN :ids AND t.senderWallet.id NOT IN :ids
+            """)
+    BigDecimal sumCompletedInto(@Param("ids") List<UUID> ids);
+
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0) FROM TransactionEntity t
+            WHERE t.status = 'COMPLETED' AND t.senderWallet.id IN :ids AND t.receiverWallet.id NOT IN :ids
+            """)
+    BigDecimal sumCompletedOutOf(@Param("ids") List<UUID> ids);
+
     Optional<TransactionEntity> findByExternalReference(String externalReference);
 
     // Method name ends in "ForUpdate" to signal pessimistic locking to callers; the suffix is
