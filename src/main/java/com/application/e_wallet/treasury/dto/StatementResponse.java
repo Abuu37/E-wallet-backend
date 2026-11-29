@@ -8,6 +8,7 @@ import java.util.List;
 public record StatementResponse(
         String wallet,
         String walletName,
+        String accountNumber,
         String currency,
         BigDecimal openingBalance,
         BigDecimal totalIn,

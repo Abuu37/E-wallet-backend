@@ -91,7 +91,7 @@ public class TreasuryStatementService {
             opening = running;
         }
         Collections.reverse(lines);
-        return new StatementResponse(type.name(), wallet.getAccountName(), wallet.getCurrency(), opening, totalIn, totalOut, running, lines);
+        return new StatementResponse(type.name(), wallet.getAccountName(), wallet.getAccountNumber(), wallet.getCurrency(), opening, totalIn, totalOut, running, lines);
     }
 
     /** Escrow is the bank account itself, so a debit raises it. Every other wallet is a claim on that money, so a credit raises it. */
