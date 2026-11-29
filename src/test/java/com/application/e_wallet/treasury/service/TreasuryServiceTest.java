@@ -52,6 +52,7 @@ class TreasuryServiceTest {
     @Mock private TreasuryRequestRepository treasuryRequestRepository;
     @Mock private TransactionJournalRepository transactionJournalRepository;
     @Mock private LedgerService ledgerService;
+    @Mock private com.application.e_wallet.transaction.repository.TransactionRepository transactionRepository;
     @Mock private com.application.e_wallet.transaction.service.CommissionService commissionService;
     @InjectMocks private TreasuryService treasuryService;
 
@@ -145,6 +146,17 @@ class TreasuryServiceTest {
                 && lines.stream().anyMatch(l -> l.walletId().equals(escrowWallet.getId()) && l.entryType() == EntryType.DEBIT)
                 && lines.stream().anyMatch(l -> l.walletId().equals(agentFloatWallet.getId()) && l.entryType() == EntryType.CREDIT)
         ));
+    }
+
+    @Test
+    void topupLeavesATransactionsRowSoItShowsInRecentTransactionsAndTheDashboardCounts() {
+        treasuryService.topup(agentId, new BigDecimal("300.00"), "deposit checked", adminUserId);
+
+        verify(transactionRepository).save(argThat((com.application.e_wallet.transaction.entity.TransactionEntity t) ->
+                "FLOAT_TOPUP".equals(t.getTransactionType()) && "COMPLETED".equals(t.getStatus())
+                && t.getReferenceNo().startsWith("FTU-")
+                && t.getAmount().compareTo(new BigDecimal("300.00")) == 0
+                && t.getSenderWallet() == escrowWallet && t.getReceiverWallet() == agentFloatWallet));
     }
 
     @Test

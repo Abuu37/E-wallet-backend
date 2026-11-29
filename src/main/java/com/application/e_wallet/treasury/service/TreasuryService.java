@@ -44,6 +44,7 @@ public class TreasuryService {
     private final TreasuryRequestRepository treasuryRequestRepository;
     private final TransactionJournalRepository transactionJournalRepository;
     private final LedgerService ledgerService;
+    private final com.application.e_wallet.transaction.repository.TransactionRepository transactionRepository;
     private final com.application.e_wallet.transaction.service.CommissionService commissionService;
 
     //=================== GET TREASURY OVERVIEW =============
@@ -113,6 +114,22 @@ public class TreasuryService {
 
         walletRepository.save(escrowWallet);
         walletRepository.save(agentWallet);
+
+        // A transactions row too, so an approved top-up shows in Recent transactions and the dashboard counts.
+        transactionRepository.save(com.application.e_wallet.transaction.entity.TransactionEntity.builder()
+                .referenceNo(floatTopupReference()).senderWallet(escrowWallet).receiverWallet(agentWallet)
+                .amount(amount).fee(BigDecimal.ZERO).commission(BigDecimal.ZERO)
+                .transactionType(com.application.e_wallet.transaction.entity.TransactionType.FLOAT_TOPUP.name())
+                .status(com.application.e_wallet.transaction.entity.TransactionStatus.COMPLETED.name()).build());
+    }
+
+    private String floatTopupReference() {
+        String reference;
+        do {
+            reference = "FTU-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-"
+                    + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        } while (transactionRepository.existsByReferenceNo(reference));
+        return reference;
     }
 
     //=================== REFILL THE COMMISSION POOL FROM REVENUE ==============

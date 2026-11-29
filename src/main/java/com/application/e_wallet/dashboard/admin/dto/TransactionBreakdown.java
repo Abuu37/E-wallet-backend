@@ -6,6 +6,7 @@ public record TransactionBreakdown(
         TransactionTypeMetric cashIn,
         TransactionTypeMetric cashOut,
         TransactionTypeMetric serviceFee,
-        TransactionTypeMetric commission
+        TransactionTypeMetric commission,
+        TransactionTypeMetric floatTopups
 ) {
 }

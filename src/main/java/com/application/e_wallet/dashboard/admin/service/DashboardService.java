@@ -93,7 +93,9 @@ public class DashboardService {
                 summarize(transactions, TransactionType.CASH_IN),
                 summarize(transactions, TransactionType.CASH_OUT),
                 summarize(transactions, TransactionType.SERVICE_FEE),
-                summarize(transactions, TransactionType.SERVICE_COMMISSION)
+                summarize(transactions, TransactionType.SERVICE_COMMISSION),
+                summarize(transactions.stream().filter(t -> t.getTransactionType().equals(TransactionType.FLOAT_TOPUP.name())
+                        || t.getTransactionType().equals(TransactionType.FLOAT_BANK_TOPUP.name())).toList())
         );
 
         List<TrendPoint> trend = DashboardRangeSupport.buildTrend(range, transactions, period);
