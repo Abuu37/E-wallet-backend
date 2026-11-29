@@ -127,7 +127,7 @@ public class TreasuryService {
     private String companyMoveReference(String prefix) {
         String reference;
         do {
-            reference = prefix + "-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-"
+            reference = prefix + "-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")) + "-"
                     + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
         } while (transactionRepository.existsByReferenceNo(reference));
         return reference;
@@ -136,7 +136,7 @@ public class TreasuryService {
     private String floatTopupReference() {
         String reference;
         do {
-            reference = "FTU-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-"
+            reference = "FTU-" + OffsetDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")) + "-"
                     + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
         } while (transactionRepository.existsByReferenceNo(reference));
         return reference;
