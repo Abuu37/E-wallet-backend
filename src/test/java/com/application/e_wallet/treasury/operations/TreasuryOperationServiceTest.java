@@ -51,7 +51,7 @@ class TreasuryOperationServiceTest {
     @InjectMocks private TreasuryOperationService service;
 
     private UserEntity asker, approver;
-    private WalletEntity revenue, escrow, sender, recipient;
+    private WalletEntity revenue, escrow, funding, sender, recipient;
     private TransactionEntity transfer;
 
     private static WalletEntity wallet(WalletType type, String balance) {
@@ -65,6 +65,7 @@ class TreasuryOperationServiceTest {
         approver = UserEntity.builder().id(UUID.randomUUID()).build();
         revenue = wallet(WalletType.REVENUE, "40000.00");
         escrow = wallet(WalletType.ESCROW_BANK, "900000.00");
+        funding = wallet(WalletType.COMPANY_FUNDING, "0.00");
         sender = wallet(WalletType.CUSTOMER_MAIN, "10000.00");
         recipient = wallet(WalletType.CUSTOMER_MAIN, "70000.00");
         transfer = TransactionEntity.builder().id(UUID.randomUUID()).referenceNo("TRF-1").senderWallet(sender).receiverWallet(recipient)
@@ -72,8 +73,9 @@ class TreasuryOperationServiceTest {
 
         lenient().when(userRepository.findById(approver.getId())).thenReturn(Optional.of(approver));
         lenient().when(walletRepository.findByWalletType(WalletType.REVENUE)).thenReturn(Optional.of(revenue));
+        lenient().when(walletRepository.findByWalletType(WalletType.COMPANY_FUNDING)).thenReturn(Optional.of(funding));
         lenient().when(walletRepository.findByWalletType(WalletType.ESCROW_BANK)).thenReturn(Optional.of(escrow));
-        lenient().when(walletRepository.lockAllOrdered(anyCollection())).thenReturn(List.of(revenue, escrow, sender, recipient));
+        lenient().when(walletRepository.lockAllOrdered(anyCollection())).thenReturn(List.of(revenue, escrow, funding, sender, recipient));
         lenient().when(transactionRepository.findByReferenceNo("TRF-1")).thenReturn(Optional.of(transfer));
         lenient().when(staffRepository.findByUserId(any())).thenReturn(Optional.empty());
         lenient().when(operations.save(any(TreasuryOperationEntity.class))).thenAnswer(inv -> {
@@ -164,11 +166,12 @@ class TreasuryOperationServiceTest {
     }
 
     @Test
-    void aCompanyPayInRaisesEscrowAndRevenueTogether() {
+    void aCompanyPayInRaisesEscrowAndCompanyFundingAndLeavesFeeRevenueAlone() {
         TreasuryOperationEntity op = pending(OperationType.ADJUSTMENT_PAY_IN, "100000", null);
         service.approve(op.getId(), approver.getId());
         assertThat(escrow.getBalance()).isEqualByComparingTo("1000000.00");
-        assertThat(revenue.getBalance()).isEqualByComparingTo("140000.00");
+        assertThat(funding.getBalance()).isEqualByComparingTo("100000.00");
+        assertThat(revenue.getBalance()).isEqualByComparingTo("40000.00");
         verify(ledgerService).postJournal(eq(LedgerTransactionType.TREASURY_ADJUSTMENT), any(), eq(approver), any());
     }
 

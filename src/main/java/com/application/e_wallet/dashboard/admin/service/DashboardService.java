@@ -70,6 +70,7 @@ public class DashboardService {
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.ESCROW_BANK)),
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.COMMISSION)),
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.REVENUE)),
+                normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.COMPANY_FUNDING)),
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.AGENT_FLOAT)),
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.AGENT_COMMISSION)),
                 normalizeScale(walletRepository.sumBalanceByWalletType(WalletType.CUSTOMER_MAIN)),

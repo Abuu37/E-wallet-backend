@@ -14,6 +14,9 @@ public record CommissionTopupRequest(
         BigDecimal amount,
 
         @NotBlank
-        String description
+        String description,
+
+        /** COMPANY_FUNDING or REVENUE. Left out means REVENUE. */
+        String source
 ) {
 }

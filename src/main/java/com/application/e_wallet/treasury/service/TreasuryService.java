@@ -59,6 +59,7 @@ public class TreasuryService {
                 escrowWallet.getBalance(),
                 walletRepository.sumBalanceByWalletType(WalletType.COMMISSION),
                 walletRepository.sumBalanceByWalletType(WalletType.REVENUE),
+                walletRepository.sumBalanceByWalletType(WalletType.COMPANY_FUNDING),
                 walletRepository.sumBalanceByWalletType(WalletType.AGENT_FLOAT),
                 buildMetrics(),
                 createdBy,
@@ -136,6 +137,17 @@ public class TreasuryService {
     // One finance staff member can do this: the money stays inside the company (revenue to the pool).
     @Transactional
     public CommissionTopupResponse fundCommission(BigDecimal amount, String description, UUID adminUserId) {
+        return fundCommission(amount, description, null, adminUserId);
+    }
+
+    /** source is COMPANY_FUNDING (the company's own money) or REVENUE (fees earned); left out means REVENUE. */
+    @Transactional
+    public CommissionTopupResponse fundCommission(BigDecimal amount, String description, String source, UUID adminUserId) {
+        boolean fromFunding = "COMPANY_FUNDING".equalsIgnoreCase(source);
+        if (source != null && !source.isBlank() && !fromFunding && !"REVENUE".equalsIgnoreCase(source)) {
+            throw new BadRequestException("Choose where the money comes from: company funding or fee revenue.");
+        }
+        WalletType sourceType = fromFunding ? WalletType.COMPANY_FUNDING : WalletType.REVENUE;
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BadRequestException(
                     "Topup amount must be positive"
@@ -145,8 +157,8 @@ public class TreasuryService {
 
         UserEntity admin = resolveAdmin(adminUserId);
 
-        WalletEntity revenueWallet = walletRepository.findByWalletTypeForUpdate(WalletType.REVENUE)
-                .orElseThrow(() -> new IllegalStateException("Revenue wallet not initialized"));
+        WalletEntity revenueWallet = walletRepository.findByWalletTypeForUpdate(sourceType)
+                .orElseThrow(() -> new IllegalStateException("Source wallet not initialized"));
 
         WalletEntity commissionWallet = walletRepository.findByWalletTypeForUpdate(WalletType.COMMISSION)
                 .orElseThrow(() -> new IllegalStateException(
@@ -155,7 +167,7 @@ public class TreasuryService {
 
         if (revenueWallet.getBalance().compareTo(amount) < 0) {
             throw new BadRequestException(
-                    "Insufficient revenue to refill the commission pool"
+                    fromFunding ? "Company funding is not enough to refill the commission pool" : "Insufficient revenue to refill the commission pool"
             );
         }
 

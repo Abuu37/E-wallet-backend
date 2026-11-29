@@ -11,6 +11,7 @@ public record TreasuryOverviewResponse(
         BigDecimal escrowBalance,
         BigDecimal commissionPoolBalance,
         BigDecimal revenueBalance,
+        BigDecimal companyFundingBalance,
         BigDecimal totalDistributedFloat,
         TreasuryMetrics metrics,
         String createdBy,

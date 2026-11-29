@@ -62,6 +62,7 @@ class DashboardServiceTest {
         when(walletRepository.sumBalanceByWalletType(WalletType.ESCROW_BANK)).thenReturn(new BigDecimal("50000000.00"));
         when(walletRepository.sumBalanceByWalletType(WalletType.COMMISSION)).thenReturn(new BigDecimal("18500000.00"));
         when(walletRepository.sumBalanceByWalletType(WalletType.REVENUE)).thenReturn(new BigDecimal("1250000.00"));
+        when(walletRepository.sumBalanceByWalletType(WalletType.COMPANY_FUNDING)).thenReturn(new BigDecimal("500000.00"));
         when(walletRepository.sumBalanceByWalletType(WalletType.AGENT_FLOAT)).thenReturn(new BigDecimal("19100000.00"));
         when(walletRepository.sumBalanceByWalletType(WalletType.AGENT_COMMISSION)).thenReturn(new BigDecimal("850000.00"));
         when(walletRepository.sumBalanceByWalletType(WalletType.CUSTOMER_MAIN)).thenReturn(new BigDecimal("10300000.00"));
@@ -72,6 +73,7 @@ class DashboardServiceTest {
 
         assertThat(result.escrowBankBalance()).isEqualByComparingTo("50000000.00");
         assertThat(result.totalCustomerWalletBalance()).isEqualByComparingTo("10300000.00");
+        assertThat(result.companyFundingBalance()).isEqualByComparingTo("500000.00");
         assertThat(result.isLedgerBalanced()).isTrue();
     }
 

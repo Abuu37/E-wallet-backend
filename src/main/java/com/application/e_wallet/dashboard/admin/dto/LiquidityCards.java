@@ -6,6 +6,7 @@ public record LiquidityCards(
         BigDecimal escrowBankBalance,
         BigDecimal commissionPoolBalance,
         BigDecimal companyRevenueBalance,
+        BigDecimal companyFundingBalance,
         BigDecimal totalAgentFloatBalance,
         BigDecimal totalAgentCommissionBalance,
         BigDecimal totalCustomerWalletBalance,

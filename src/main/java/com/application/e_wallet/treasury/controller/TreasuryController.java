@@ -45,7 +45,7 @@ public class TreasuryController {
         return ResponseEntity.ok(ok("Transaction journal retrieved successfully", treasuryService.getJournalHistory()));
     }
 
-    /** Refill the commission pool from revenue. One finance staff member can do it; no second approver. */
+    /** Refill the commission pool from fee revenue or company funding. One finance staff member can do it; no second approver. */
     @PostMapping("/commission/topup")
     @PreAuthorize("hasAuthority('COMMISSION_MANAGE')")
     public ResponseEntity<ApiResponse<CommissionTopupResponse>> refillCommissionPool(
@@ -54,8 +54,8 @@ public class TreasuryController {
             Authentication authentication) {
         AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
         CommissionTopupResponse response = idempotencyService.execute(principal.userId(), idempotencyKey, "POST /treasury/commission/topup", request,
-                CommissionTopupResponse.class, () -> treasuryService.fundCommission(request.amount(), request.description(), principal.userId()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ok("Commission pool refilled from revenue.", response));
+                CommissionTopupResponse.class, () -> treasuryService.fundCommission(request.amount(), request.description(), request.source(), principal.userId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ok("Commission pool refilled.", response));
     }
 
     private static <T> ApiResponse<T> ok(String message, T data) {

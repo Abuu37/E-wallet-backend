@@ -61,6 +61,7 @@ class TreasuryServiceTest {
 
     private WalletEntity escrowWallet;
     private WalletEntity revenueWallet;
+    private WalletEntity fundingWallet;
     private WalletEntity commissionWallet;
 
     private UUID agentId;
@@ -88,9 +89,11 @@ class TreasuryServiceTest {
         escrowWallet = wallet(WalletType.ESCROW_BANK, "1000.00");
         revenueWallet = wallet(WalletType.REVENUE, "400.00");
         commissionWallet = wallet(WalletType.COMMISSION, "100.00");
+        fundingWallet = wallet(WalletType.COMPANY_FUNDING, "700.00");
 
         lenient().when(walletRepository.findByWalletTypeForUpdate(WalletType.ESCROW_BANK)).thenReturn(Optional.of(escrowWallet));
         lenient().when(walletRepository.findByWalletTypeForUpdate(WalletType.REVENUE)).thenReturn(Optional.of(revenueWallet));
+        lenient().when(walletRepository.findByWalletTypeForUpdate(WalletType.COMPANY_FUNDING)).thenReturn(Optional.of(fundingWallet));
         lenient().when(walletRepository.findByWalletTypeForUpdate(WalletType.COMMISSION)).thenReturn(Optional.of(commissionWallet));
 
         agentUserId = UUID.randomUUID();
@@ -239,6 +242,32 @@ class TreasuryServiceTest {
                 && lines.stream().anyMatch(l -> l.walletId().equals(revenueWallet.getId()) && l.entryType() == EntryType.DEBIT)
                 && lines.stream().anyMatch(l -> l.walletId().equals(commissionWallet.getId()) && l.entryType() == EntryType.CREDIT)
         ));
+    }
+
+    @Test
+    void refillFromCompanyFundingLeavesFeeRevenueAndEscrowAlone() {
+        treasuryService.fundCommission(new BigDecimal("300.00"), "launch", "COMPANY_FUNDING", adminUserId);
+
+        assertThat(fundingWallet.getBalance()).isEqualTo(new BigDecimal("400.00"));
+        assertThat(commissionWallet.getBalance()).isEqualTo(new BigDecimal("400.00"));
+        assertThat(revenueWallet.getBalance()).isEqualTo(new BigDecimal("400.00"));
+        assertThat(escrowWallet.getBalance()).isEqualTo(new BigDecimal("1000.00"));
+        verify(ledgerService).postJournal(eq(LedgerTransactionType.TOPUP_COMMISSION), any(), eq(admin), argThat(lines ->
+                lines.stream().anyMatch(l -> l.walletId().equals(fundingWallet.getId()) && l.entryType() == EntryType.DEBIT)
+                && lines.stream().anyMatch(l -> l.walletId().equals(commissionWallet.getId()) && l.entryType() == EntryType.CREDIT)));
+    }
+
+    @Test
+    void refillFromCompanyFundingRejectsMoreThanTheFundingHolds() {
+        assertThatThrownBy(() -> treasuryService.fundCommission(new BigDecimal("700.01"), "too much", "COMPANY_FUNDING", adminUserId))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Company funding");
+        verifyNoInteractions(ledgerService);
+    }
+
+    @Test
+    void aRefillWithAnUnknownSourceIsRefused() {
+        assertThatThrownBy(() -> treasuryService.fundCommission(new BigDecimal("1.00"), "x", "BANK", adminUserId))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

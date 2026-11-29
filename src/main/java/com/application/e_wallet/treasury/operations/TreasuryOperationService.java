@@ -103,7 +103,7 @@ public class TreasuryOperationService {
         String result = switch (op.getOpType()) {
             case SWEEP -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_SWEEP, "Sweep revenue to the company bank");
             case ADJUSTMENT_CHARGE -> moveRevenueAndEscrow(op, approver, false, LedgerTransactionType.TREASURY_ADJUSTMENT, "Escrow correction: bank charge");
-            case ADJUSTMENT_PAY_IN -> moveRevenueAndEscrow(op, approver, true, LedgerTransactionType.TREASURY_ADJUSTMENT, "Escrow correction: company paid in");
+            case ADJUSTMENT_PAY_IN -> payInToFunding(op, approver);
             case REVERSAL -> reverseTransfer(op, approver);
         };
 
@@ -162,6 +162,23 @@ public class TreasuryOperationService {
                 : List.of(new JournalLineRequest(revenueId, EntryType.DEBIT, amount), new JournalLineRequest(escrowId, EntryType.CREDIT, amount));
         ledgerService.postJournal(journalType, description + " (" + op.getOpRef() + ")", approver, lines);
         walletRepository.save(revenue);
+        walletRepository.save(escrow);
+        return op.getOpRef();
+    }
+
+    /** The company paid its own money into escrow: escrow and Company funding go up together (fees stay in Revenue). */
+    private String payInToFunding(TreasuryOperationEntity op, UserEntity approver) {
+        UUID fundingId = wallet(WalletType.COMPANY_FUNDING).getId();
+        UUID escrowId = wallet(WalletType.ESCROW_BANK).getId();
+        Map<UUID, WalletEntity> locked = lock(List.of(fundingId, escrowId));
+        WalletEntity funding = locked.get(fundingId);
+        WalletEntity escrow = locked.get(escrowId);
+        BigDecimal amount = op.getAmount();
+        funding.setBalance(funding.getBalance().add(amount));
+        escrow.setBalance(escrow.getBalance().add(amount));
+        ledgerService.postJournal(LedgerTransactionType.TREASURY_ADJUSTMENT, "Company paid in (" + op.getOpRef() + ")", approver, List.of(
+                new JournalLineRequest(escrowId, EntryType.DEBIT, amount), new JournalLineRequest(fundingId, EntryType.CREDIT, amount)));
+        walletRepository.save(funding);
         walletRepository.save(escrow);
         return op.getOpRef();
     }
