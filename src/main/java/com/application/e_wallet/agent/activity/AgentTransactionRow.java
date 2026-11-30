@@ -14,6 +14,11 @@ public record AgentTransactionRow(
         String customerName,
         String customerPhone,
         String customerAccount,
+        /** Who the money came from and who it went to, from the agent's point of view. */
+        String fromName,
+        String fromAccount,
+        String toName,
+        String toAccount,
         BigDecimal amount,
         BigDecimal customerFee,
         BigDecimal commission,

@@ -149,6 +149,7 @@ public class AgentActivityService {
         WalletEntity customer = cashIn ? t.getReceiverWallet() : t.getSenderWallet();
         return new AgentTransactionRow(t.getReferenceNo(), t.getTransactionType(), nameOf(customer),
                 fullPhone ? phoneOf(customer) : maskedPhoneOf(customer), customer.getAccountNumber(),
+                nameOf(t.getSenderWallet()), t.getSenderWallet().getAccountNumber(), nameOf(t.getReceiverWallet()), t.getReceiverWallet().getAccountNumber(),
                 t.getAmount(), t.getFee(), t.getCommission(), t.getStatus(), t.getCreatedAt());
     }
 
