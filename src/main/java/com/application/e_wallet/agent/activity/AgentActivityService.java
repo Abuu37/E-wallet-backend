@@ -65,7 +65,7 @@ public class AgentActivityService {
 
         Page<TransactionEntity> result = transactionRepository.findAgentActivity(walletIds, all, types, start, end, q == null ? "" : q.trim().toLowerCase(), pageable);
         List<AgentTransactionRow> items = result.getContent().stream().map(t -> toRow(t, walletIds, false)).toList();
-        return new AgentTransactionPage(items, result.getNumber(), result.getSize(), result.getTotalElements(), todayKpis(floatId));
+        return new AgentTransactionPage(items, result.getNumber(), result.getSize(), result.getTotalElements(), totals(floatId, walletIds));
     }
 
     @Transactional(readOnly = true)
@@ -132,14 +132,16 @@ public class AgentActivityService {
         return result;
     }
 
-    private AgentTransactionPage.Kpis todayKpis(UUID floatId) {
-        LocalDate today = LocalDate.now(ZONE);
-        List<TransactionEntity> rows = transactionRepository.findAgentActivityBetween(floatId, TILL_TYPES,
-                today.atStartOfDay(ZONE).toOffsetDateTime(), today.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime());
+    /** All-time numbers for the strip above the table: every transaction, plus the till work split out. */
+    private AgentTransactionPage.Kpis totals(UUID floatId, List<UUID> walletIds) {
+        OffsetDateTime start = LocalDate.of(2000, 1, 1).atStartOfDay(ZONE).toOffsetDateTime();
+        OffsetDateTime end = LocalDate.of(2100, 1, 1).atStartOfDay(ZONE).toOffsetDateTime();
+        long all = transactionRepository.findAgentActivity(walletIds, true, TILL_TYPES, start, end, "", PageRequest.of(0, 1)).getTotalElements();
+        List<TransactionEntity> rows = transactionRepository.findAgentActivityBetween(floatId, TILL_TYPES, start, end);
         long cashIns = rows.stream().filter(t -> "CASH_IN".equals(t.getTransactionType())).count();
         long pending = rows.stream().filter(t -> "PENDING".equals(t.getStatus())).count();
         BigDecimal commission = rows.stream().filter(t -> "COMPLETED".equals(t.getStatus())).map(TransactionEntity::getCommission).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new AgentTransactionPage.Kpis(rows.size(), cashIns, rows.size() - cashIns, pending, commission);
+        return new AgentTransactionPage.Kpis(all, cashIns, rows.size() - cashIns, pending, commission);
     }
 
     private AgentTransactionRow toRow(TransactionEntity t, List<UUID> walletIds, boolean fullPhone) {

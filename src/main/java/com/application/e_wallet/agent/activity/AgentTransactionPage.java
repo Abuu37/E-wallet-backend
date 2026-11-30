@@ -11,6 +11,6 @@ public record AgentTransactionPage(
         long totalElements,
         Kpis kpis
 ) {
-    /** Today's numbers, whatever the filters are. */
-    public record Kpis(long todayCount, long cashInToday, long withdrawalsToday, long pendingToday, BigDecimal commissionToday) { }
+    /** All-time numbers, whatever the filters are. */
+    public record Kpis(long totalCount, long cashIns, long withdrawals, long pending, BigDecimal commission) { }
 }

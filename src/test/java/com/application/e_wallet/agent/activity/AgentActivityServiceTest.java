@@ -71,17 +71,17 @@ class AgentActivityServiceTest {
         assertThat(row.customerName()).isEqualTo("Amina Said");
         assertThat(row.customerAccount()).isEqualTo("038124415297");
         assertThat(row.customerPhone()).doesNotContain("712345678").contains("•");
-        assertThat(page.kpis().todayCount()).isEqualTo(2);
-        assertThat(page.kpis().cashInToday()).isEqualTo(1);
-        assertThat(page.kpis().withdrawalsToday()).isEqualTo(1);
-        assertThat(page.kpis().commissionToday()).isEqualByComparingTo("400");
+        assertThat(page.kpis().totalCount()).isEqualTo(2);
+        assertThat(page.kpis().cashIns()).isEqualTo(1);
+        assertThat(page.kpis().withdrawals()).isEqualTo(1);
+        assertThat(page.kpis().commission()).isEqualByComparingTo("400");
     }
 
     @Test
     void noFilterShowsEveryTypeAndAGroupFilterShowsItsTypes() {
         lenient().when(transactionRepository.findAgentActivity(any(), anyBoolean(), any(), any(), any(), anyString(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
         service.list(agentUser.getId(), null, null, null, null, 0, 20);
-        verify(transactionRepository).findAgentActivity(any(), eq(true), any(), any(), any(), anyString(), any(Pageable.class));
+        verify(transactionRepository, org.mockito.Mockito.atLeastOnce()).findAgentActivity(any(), eq(true), any(), any(), any(), anyString(), any(Pageable.class));
 
         service.list(agentUser.getId(), "FLOAT", null, null, null, 0, 20);
         @SuppressWarnings("unchecked") ArgumentCaptor<java.util.Collection<String>> types = ArgumentCaptor.forClass(java.util.Collection.class);
