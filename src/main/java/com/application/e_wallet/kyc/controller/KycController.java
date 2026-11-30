@@ -23,7 +23,7 @@ import java.time.Instant;
 @RestController
 @RequestMapping("/api/v1/kyc")
 @RequiredArgsConstructor
-public class KycController {
+public class  KycController {
 
     private final KycService kycService;
     private final RateLimitingService rateLimitingService;

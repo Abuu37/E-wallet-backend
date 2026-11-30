@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -59,7 +60,7 @@ class AgentActivityServiceTest {
 
     @Test
     void theListShowsTheCustomerWithAMaskedPhoneAndTheAccountNumber() {
-        lenient().when(transactionRepository.findAgentActivity(eq(agentFloat.getId()), any(), any(), any(), anyString(), any(Pageable.class)))
+        lenient().when(transactionRepository.findAgentActivity(any(), anyBoolean(), any(), any(), any(), anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(cashIn, withdrawal)));
         lenient().when(transactionRepository.findAgentActivityBetween(eq(agentFloat.getId()), any(), any(), any())).thenReturn(List.of(cashIn, withdrawal));
 
@@ -77,13 +78,15 @@ class AgentActivityServiceTest {
     }
 
     @Test
-    void theTypeFilterOnlyAllowsTillTypes() {
-        lenient().when(transactionRepository.findAgentActivity(any(), any(), any(), any(), anyString(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
-        service.list(agentUser.getId(), "BANK_TOPUP", null, null, null, 0, 20);
+    void noFilterShowsEveryTypeAndAGroupFilterShowsItsTypes() {
+        lenient().when(transactionRepository.findAgentActivity(any(), anyBoolean(), any(), any(), any(), anyString(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        service.list(agentUser.getId(), null, null, null, null, 0, 20);
+        verify(transactionRepository).findAgentActivity(any(), eq(true), any(), any(), any(), anyString(), any(Pageable.class));
 
+        service.list(agentUser.getId(), "FLOAT", null, null, null, 0, 20);
         @SuppressWarnings("unchecked") ArgumentCaptor<java.util.Collection<String>> types = ArgumentCaptor.forClass(java.util.Collection.class);
-        verify(transactionRepository).findAgentActivity(any(), types.capture(), any(), any(), anyString(), any(Pageable.class));
-        assertThat(types.getValue()).containsExactlyInAnyOrder("CASH_IN", "CASH_OUT");
+        verify(transactionRepository).findAgentActivity(any(), eq(false), types.capture(), any(), any(), anyString(), any(Pageable.class));
+        assertThat(types.getValue()).containsExactlyInAnyOrder("FLOAT_TOPUP", "FLOAT_BANK_TOPUP");
     }
 
     @Test
@@ -107,11 +110,11 @@ class AgentActivityServiceTest {
     }
 
     @Test
-    void aBankMovementOfTheFloatIsNotATillTransaction() {
+    void aBankMovementOfTheFloatIsShownInTheAgentsHistory() {
         TransactionEntity bank = TransactionEntity.builder().id(UUID.randomUUID()).referenceNo("FBT-1").senderWallet(otherFloat).receiverWallet(agentFloat)
                 .amount(BigDecimal.TEN).transactionType("FLOAT_BANK_TOPUP").status("COMPLETED").build();
         lenient().when(transactionRepository.findByReferenceNo("FBT-1")).thenReturn(Optional.of(bank));
-        assertThatThrownBy(() -> service.detail(agentUser.getId(), "FBT-1")).isInstanceOf(BadRequestException.class);
+        assertThat(service.detail(agentUser.getId(), "FBT-1").type()).isEqualTo("FLOAT_BANK_TOPUP");
     }
 
     @Test

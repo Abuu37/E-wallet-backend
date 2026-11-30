@@ -234,12 +234,12 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
                                      @Param("start") OffsetDateTime start, @Param("end") OffsetDateTime end,
                                      @Param("q") String q, Pageable pageable);
 
-    /** What an agent conducted: transactions where their float wallet is a party, of the given types, in a window, searchable. */
+    /** What an agent conducted: transactions where their float or commission wallet is a party, of the given types, in a window, searchable. */
     @Query(value = """
             SELECT t FROM TransactionEntity t
               JOIN FETCH t.senderWallet sw JOIN FETCH t.receiverWallet rw
-            WHERE (sw.id = :floatId OR rw.id = :floatId)
-              AND t.transactionType IN :types
+            WHERE (sw.id IN :walletIds OR rw.id IN :walletIds)
+              AND (:allTypes = true OR t.transactionType IN :types)
               AND t.createdAt >= :start AND t.createdAt < :end
               AND (:q = '' OR LOWER(t.referenceNo) LIKE CONCAT('%', :q, '%')
                    OR LOWER(sw.accountName) LIKE CONCAT('%', :q, '%') OR LOWER(rw.accountName) LIKE CONCAT('%', :q, '%')
@@ -248,14 +248,14 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             """,
             countQuery = """
             SELECT COUNT(t) FROM TransactionEntity t
-            WHERE (t.senderWallet.id = :floatId OR t.receiverWallet.id = :floatId)
-              AND t.transactionType IN :types
+            WHERE (t.senderWallet.id IN :walletIds OR t.receiverWallet.id IN :walletIds)
+              AND (:allTypes = true OR t.transactionType IN :types)
               AND t.createdAt >= :start AND t.createdAt < :end
               AND (:q = '' OR LOWER(t.referenceNo) LIKE CONCAT('%', :q, '%')
                    OR LOWER(t.senderWallet.accountName) LIKE CONCAT('%', :q, '%') OR LOWER(t.receiverWallet.accountName) LIKE CONCAT('%', :q, '%')
                    OR t.senderWallet.accountNumber LIKE CONCAT('%', :q, '%') OR t.receiverWallet.accountNumber LIKE CONCAT('%', :q, '%'))
             """)
-    Page<TransactionEntity> findAgentActivity(@Param("floatId") UUID floatId, @Param("types") java.util.Collection<String> types,
+    Page<TransactionEntity> findAgentActivity(@Param("walletIds") java.util.Collection<UUID> walletIds, @Param("allTypes") boolean allTypes, @Param("types") java.util.Collection<String> types,
                                               @Param("start") OffsetDateTime start, @Param("end") OffsetDateTime end,
                                               @Param("q") String q, Pageable pageable);
 

@@ -38,27 +38,50 @@ public class AgentActivityService {
     private final WalletRepository walletRepository;
     private final TransactionRepository transactionRepository;
 
+    /** Groups the type filter offers besides the two till types. */
+    static final Set<String> FLOAT_TYPES = Set.of("FLOAT_TOPUP", "FLOAT_BANK_TOPUP");
+    static final Set<String> BANK_TYPES = Set.of("FLOAT_BANK_WITHDRAWAL", "COMMISSION_BANK_WITHDRAWAL");
+
+    /** Everything that touched the agent's float or commission wallet: till work, float top-ups and payouts to the bank. */
     @Transactional(readOnly = true)
     public AgentTransactionPage list(UUID agentUserId, String type, LocalDate from, LocalDate to, String q, int page, int size) {
-        UUID floatId = floatOf(agentUserId).getId();
-        Set<String> types = type != null && TILL_TYPES.contains(type.trim().toUpperCase()) ? Set.of(type.trim().toUpperCase()) : TILL_TYPES;
+        WalletEntity floatWallet = floatOf(agentUserId);
+        UUID floatId = floatWallet.getId();
+        List<UUID> walletIds = walletIdsOf(agentUserId, floatId);
+        String key = type == null ? "" : type.trim().toUpperCase();
+        boolean all = key.isEmpty() || key.equals("ALL");
+        Set<String> types = switch (key) {
+            case "CASH_IN", "CASH_OUT" -> Set.of(key);
+            case "FLOAT" -> FLOAT_TYPES;
+            case "BANK" -> BANK_TYPES;
+            default -> Set.of("CASH_IN");
+        };
+        if (!all && types.equals(Set.of("CASH_IN")) && !key.equals("CASH_IN")) {
+            all = true; // an unknown filter value shows everything
+        }
         OffsetDateTime start = (from == null ? LocalDate.of(2000, 1, 1) : from).atStartOfDay(ZONE).toOffsetDateTime();
         OffsetDateTime end = (to == null ? LocalDate.of(2100, 1, 1) : to.plusDays(1)).atStartOfDay(ZONE).toOffsetDateTime();
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
 
-        Page<TransactionEntity> result = transactionRepository.findAgentActivity(floatId, types, start, end, q == null ? "" : q.trim().toLowerCase(), pageable);
-        List<AgentTransactionRow> items = result.getContent().stream().map(t -> toRow(t, floatId, false)).toList();
+        Page<TransactionEntity> result = transactionRepository.findAgentActivity(walletIds, all, types, start, end, q == null ? "" : q.trim().toLowerCase(), pageable);
+        List<AgentTransactionRow> items = result.getContent().stream().map(t -> toRow(t, walletIds, false)).toList();
         return new AgentTransactionPage(items, result.getNumber(), result.getSize(), result.getTotalElements(), todayKpis(floatId));
     }
 
     @Transactional(readOnly = true)
     public AgentTransactionRow detail(UUID agentUserId, String reference) {
         UUID floatId = floatOf(agentUserId).getId();
+        List<UUID> walletIds = walletIdsOf(agentUserId, floatId);
         TransactionEntity t = transactionRepository.findByReferenceNo(reference)
-                .filter(tx -> TILL_TYPES.contains(tx.getTransactionType()))
-                .filter(tx -> tx.getSenderWallet().getId().equals(floatId) || tx.getReceiverWallet().getId().equals(floatId))
+                .filter(tx -> walletIds.contains(tx.getSenderWallet().getId()) || walletIds.contains(tx.getReceiverWallet().getId()))
                 .orElseThrow(() -> new BadRequestException("Transaction not found"));
-        return toRow(t, floatId, true);
+        return toRow(t, walletIds, true);
+    }
+
+    private List<UUID> walletIdsOf(UUID agentUserId, UUID floatId) {
+        List<UUID> ids = new ArrayList<>(List.of(floatId));
+        walletRepository.findByUserIdAndWalletType(agentUserId, WalletType.AGENT_COMMISSION).ifPresent(w -> ids.add(w.getId()));
+        return ids;
     }
 
     /** Withdrawals paid at the till in the last few minutes, newest first. The window is 1 minute to 24 hours. */
@@ -119,8 +142,8 @@ public class AgentActivityService {
         return new AgentTransactionPage.Kpis(rows.size(), cashIns, rows.size() - cashIns, pending, commission);
     }
 
-    private AgentTransactionRow toRow(TransactionEntity t, UUID floatId, boolean fullPhone) {
-        boolean cashIn = t.getSenderWallet().getId().equals(floatId);
+    private AgentTransactionRow toRow(TransactionEntity t, List<UUID> walletIds, boolean fullPhone) {
+        boolean cashIn = walletIds.contains(t.getSenderWallet().getId());
         WalletEntity customer = cashIn ? t.getReceiverWallet() : t.getSenderWallet();
         return new AgentTransactionRow(t.getReferenceNo(), t.getTransactionType(), nameOf(customer),
                 fullPhone ? phoneOf(customer) : maskedPhoneOf(customer), customer.getAccountNumber(),
