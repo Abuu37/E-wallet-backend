@@ -8,6 +8,11 @@ public record AgentRecentTransaction(
         String type,
         String customerName,
         String customerAccount,
+        /** Who the money came from and who it went to. */
+        String fromName,
+        String fromAccount,
+        String toName,
+        String toAccount,
         BigDecimal amount,
         BigDecimal commissionEarned,
         String status,

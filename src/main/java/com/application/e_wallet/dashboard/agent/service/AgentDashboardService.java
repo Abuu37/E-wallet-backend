@@ -245,11 +245,22 @@ public class AgentDashboardService {
                 transaction.getTransactionType(),
                 counterpartyName(counterpartyWallet),
                 maskAccountNumber(counterpartyWallet.getAccountNumber()),
+                partyName(transaction.getSenderWallet()),
+                transaction.getSenderWallet().getAccountNumber(),
+                partyName(transaction.getReceiverWallet()),
+                transaction.getReceiverWallet().getAccountNumber(),
                 transaction.getAmount(),
                 transaction.getCommission(),
                 transaction.getStatus(),
                 transaction.getCreatedAt()
         );
+    }
+
+    /** A display name without the wallet suffix ("Tegeta Money flow — Float" becomes "Tegeta Money flow"). */
+    private String partyName(WalletEntity wallet) {
+        String name = wallet.getUser() == null ? wallet.getAccountName() : counterpartyName(wallet);
+        int suffix = name == null ? -1 : name.indexOf(" — ");
+        return suffix == -1 ? name : name.substring(0, suffix);
     }
 
     // ========= The customer Name that an agent serve the transaction ============= //
