@@ -75,12 +75,18 @@ public class AgentActivityService {
     /** The last 7 days (today included), oldest first, with a row for every day even when nothing happened. */
     @Transactional(readOnly = true)
     public List<WeeklyDay> weekly(UUID agentUserId) {
+        return weekly(agentUserId, 7);
+    }
+
+    /** The last {@code days} days (1 to 31, today included), oldest first. */
+    @Transactional(readOnly = true)
+    public List<WeeklyDay> weekly(UUID agentUserId, int days) {
         UUID floatId = floatOf(agentUserId).getId();
         LocalDate today = LocalDate.now(ZONE);
-        LocalDate first = today.minusDays(6);
+        LocalDate first = today.minusDays(Math.min(Math.max(days, 1), 31) - 1L);
         List<TransactionEntity> rows = transactionRepository.findAgentActivityBetween(floatId, TILL_TYPES,
                 first.atStartOfDay(ZONE).toOffsetDateTime(), today.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime());
-        List<WeeklyDay> days = new ArrayList<>();
+        List<WeeklyDay> result = new ArrayList<>();
         for (LocalDate day = first; !day.isAfter(today); day = day.plusDays(1)) {
             long cashIns = 0;
             long withdrawals = 0;
@@ -98,9 +104,9 @@ public class AgentActivityService {
                     withdrawalAmount = withdrawalAmount.add(t.getAmount());
                 }
             }
-            days.add(new WeeklyDay(day, cashIns, cashInAmount, withdrawals, withdrawalAmount));
+            result.add(new WeeklyDay(day, cashIns, cashInAmount, withdrawals, withdrawalAmount));
         }
-        return days;
+        return result;
     }
 
     private AgentTransactionPage.Kpis todayKpis(UUID floatId) {

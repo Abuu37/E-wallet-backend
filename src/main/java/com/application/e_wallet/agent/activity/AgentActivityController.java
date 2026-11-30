@@ -54,8 +54,8 @@ public class AgentActivityController {
 
     @GetMapping("/dashboard/weekly")
     @PreAuthorize("hasAuthority('AGENT_VIEW')")
-    public ResponseEntity<ApiResponse<List<WeeklyDay>>> weekly(Authentication authentication) {
-        return ok("Last 7 days retrieved.", activity.weekly(userId(authentication)));
+    public ResponseEntity<ApiResponse<List<WeeklyDay>>> weekly(@RequestParam(defaultValue = "7") int days, Authentication authentication) {
+        return ok("Daily activity retrieved.", activity.weekly(userId(authentication), days));
     }
 
     private static UUID userId(Authentication authentication) {
