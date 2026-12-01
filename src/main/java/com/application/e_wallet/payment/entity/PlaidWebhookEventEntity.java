@@ -1,4 +1,4 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

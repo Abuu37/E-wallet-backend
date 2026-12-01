@@ -1,4 +1,4 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.gateway;
 
 import java.security.interfaces.ECPublicKey;
 import java.util.Optional;

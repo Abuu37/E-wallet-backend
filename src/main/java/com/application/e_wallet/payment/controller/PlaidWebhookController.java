@@ -1,4 +1,7 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.controller;
+
+import com.application.e_wallet.payment.service.PlaidWebhookService;
+import com.application.e_wallet.payment.service.PlaidWebhookVerifier;
 
 import com.application.e_wallet.auth.service.RateLimitingService;
 import jakarta.servlet.http.HttpServletRequest;

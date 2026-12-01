@@ -1,4 +1,6 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.service;
+
+import com.application.e_wallet.payment.gateway.PlaidKeySource;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;

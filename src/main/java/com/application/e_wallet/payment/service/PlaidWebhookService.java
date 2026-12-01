@@ -1,4 +1,7 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.service;
+
+import com.application.e_wallet.payment.entity.PlaidWebhookEventEntity;
+import com.application.e_wallet.payment.repository.PlaidWebhookEventRepository;
 
 import com.application.e_wallet.kyc.service.KycService;
 import lombok.RequiredArgsConstructor;

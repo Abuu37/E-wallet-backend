@@ -1,4 +1,6 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.repository;
+
+import com.application.e_wallet.payment.entity.PlaidWebhookEventEntity;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

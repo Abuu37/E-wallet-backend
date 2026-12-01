@@ -1,4 +1,4 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.gateway;
 
 import com.application.e_wallet.kyc.provider.KycResult;
 import org.junit.jupiter.api.Test;

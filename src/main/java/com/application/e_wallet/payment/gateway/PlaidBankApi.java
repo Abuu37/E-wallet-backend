@@ -1,4 +1,6 @@
-package com.application.e_wallet.integration.plaid;
+package com.application.e_wallet.payment.gateway;
+
+import com.application.e_wallet.payment.config.PlaidProperties;
 
 import com.application.e_wallet.common.exception.BadRequestException;
 import com.application.e_wallet.common.exception.ProviderUnavailableException;

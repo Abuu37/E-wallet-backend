@@ -4,7 +4,7 @@ import com.application.e_wallet.bank.entity.BankPostingEntity;
 import com.application.e_wallet.bank.entity.LinkedBankEntity;
 import com.application.e_wallet.bank.repository.BankPostingRepository;
 import com.application.e_wallet.bank.repository.LinkedBankRepository;
-import com.application.e_wallet.integration.plaid.PlaidBankApi;
+import com.application.e_wallet.payment.gateway.PlaidBankApi;
 import com.application.e_wallet.ledger.dto.JournalLineRequest;
 import com.application.e_wallet.ledger.entity.EntryType;
 import com.application.e_wallet.ledger.entity.LedgerTransactionType;
