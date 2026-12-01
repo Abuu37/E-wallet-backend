@@ -59,14 +59,28 @@ public class CustomerService {
     @Transactional
     public RegistrationResponse registerCustomer(CustomerRegistrationRequest request) {
 
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicationResourceException("Email already exists");
-        }
-
+        String email = request.getEmail().trim().toLowerCase();
         String normalizedPhone = phoneNumberNormalizer.normalize(request.getPhone());
 
-        if (userRepository.existsByPhone(normalizedPhone)) {
+        // A registration that was started but never finished (no code verified, no PIN) is not an account yet.
+        // Someone who goes back to fix a detail registers again with the same email or phone: reuse that record
+        // instead of answering "already exists". Only finished accounts block a sign-up.
+        UserEntity phoneOwner = userRepository.findByPhone(normalizedPhone).orElse(null);
+        UserEntity emailOwner = userRepository.findByEmail(email).orElse(null);
+        UserEntity unfinished = null;
+        if (phoneOwner != null && isUnfinishedRegistration(phoneOwner)) {
+            unfinished = phoneOwner;
+        } else if (phoneOwner == null && emailOwner != null && isUnfinishedRegistration(emailOwner)) {
+            unfinished = emailOwner;
+        }
+        if (emailOwner != null && (unfinished == null || !emailOwner.getId().equals(unfinished.getId()))) {
+            throw new DuplicationResourceException("Email already exists");
+        }
+        if (phoneOwner != null && (unfinished == null || !phoneOwner.getId().equals(unfinished.getId()))) {
             throw new DuplicationResourceException("Phone already exists");
+        }
+        if (unfinished != null) {
+            return restartRegistration(unfinished, request, email, normalizedPhone);
         }
 
         RoleEntity customerRole = roleRepository.findByName("CUSTOMER")
@@ -104,6 +118,44 @@ public class CustomerService {
         return RegistrationResponse.builder()
                 .userId(savedUser.getId())
                 .status(savedUser.getStatus())
+                .build();
+    }
+
+    /** Started, not finished: waiting for the code and PIN, with no PIN set and the customer still PENDING. */
+    private boolean isUnfinishedRegistration(UserEntity user) {
+        return user.getStatus() == UserStatus.AWAITING_PIN
+                && user.getPinHash() == null
+                && customerRepository.findByUserId(user.getId())
+                .map(c -> c.getStatus() == CustomerStatus.PENDING)
+                .orElse(false);
+    }
+
+    /**
+     * The person came back and registered again before finishing. The details are replaced and a fresh code goes to the
+     * email now given, so changing the email never skips checking it. The same user id is returned.
+     */
+    private RegistrationResponse restartRegistration(UserEntity user, CustomerRegistrationRequest request, String email, String phone) {
+        user.setEmail(email);
+        user.setPhone(phone);
+        UserEntity saved = userRepository.save(user);
+
+        CustomerEntity customer = customerRepository.findByUserId(saved.getId())
+                .orElseThrow(() -> new IllegalStateException("Customer record missing for " + saved.getId()));
+        customer.setFirstName(request.getFirstName().trim());
+        customer.setMiddleName(request.getMiddleName() != null ? request.getMiddleName().trim() : "");
+        customer.setLastName(request.getLastName().trim());
+        customer.setEmail(email);
+        customer.setPhoneNumber(phone);
+        customer.setNidaNumber(request.getNidaNumber().trim());
+        customer.setDateOfBirth(request.getDateOfBirth());
+        customer.setAddress(request.getAddress().trim());
+        customerRepository.save(customer);
+
+        eventPublisher.publishEvent(new UserRegisteredEvent(saved.getId(), saved.getEmail()));
+
+        return RegistrationResponse.builder()
+                .userId(saved.getId())
+                .status(saved.getStatus())
                 .build();
     }
 

@@ -98,6 +98,89 @@ class CustomerServiceTest {
         assertThat(savedCustomer.getNidaNumber()).isEqualTo("1234567890123456");
     }
 
+    private CustomerRegistrationRequest request(String email, String phone) {
+        CustomerRegistrationRequest request = new CustomerRegistrationRequest();
+        request.setFirstName("Zaid");
+        request.setLastName("Muddy");
+        request.setEmail(email);
+        request.setPhone(phone);
+        request.setNidaNumber("20061212121070000222");
+        request.setDateOfBirth(LocalDate.of(2006, 12, 12));
+        request.setAddress("12107 Air-Port");
+        return request;
+    }
+
+    private UserEntity unfinishedUser(UUID id, String email) {
+        return UserEntity.builder().id(id).email(email).phone("+255617812844").status(UserStatus.AWAITING_PIN).build();
+    }
+
+    @Test
+    void registeringAgainBeforeFinishingReusesTheUnfinishedRegistration() {
+        UUID userId = UUID.randomUUID();
+        UserEntity pending = unfinishedUser(userId, "old@example.com");
+        CustomerEntity pendingCustomer = CustomerEntity.builder().status(CustomerStatus.PENDING).firstName("Old").lastName("Name").build();
+        when(phoneNumberNormalizer.normalize("0617812844")).thenReturn("+255617812844");
+        when(userRepository.findByPhone("+255617812844")).thenReturn(Optional.of(pending));
+        when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(pendingCustomer));
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(customerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = customerService.registerCustomer(request("Zaid@Example.com", "0617812844"));
+
+        assertThat(response.getUserId()).isEqualTo(userId);
+        assertThat(pending.getEmail()).isEqualTo("zaid@example.com");
+        assertThat(pendingCustomer.getFirstName()).isEqualTo("Zaid");
+        assertThat(pendingCustomer.getEmail()).isEqualTo("zaid@example.com");
+        verify(eventPublisher).publishEvent(any(com.application.e_wallet.common.event.UserRegisteredEvent.class)); // a fresh code
+        verify(userRepository, never()).existsByEmail(anyString());
+    }
+
+    @Test
+    void anUnfinishedRegistrationIsAlsoFoundByEmailWhenThePhoneChanged() {
+        UUID userId = UUID.randomUUID();
+        UserEntity pending = unfinishedUser(userId, "zaid@example.com");
+        CustomerEntity pendingCustomer = CustomerEntity.builder().status(CustomerStatus.PENDING).build();
+        when(phoneNumberNormalizer.normalize("0617812845")).thenReturn("+255617812845");
+        when(userRepository.findByEmail("zaid@example.com")).thenReturn(Optional.of(pending));
+        when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(pendingCustomer));
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(customerRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        customerService.registerCustomer(request("zaid@example.com", "0617812845"));
+
+        assertThat(pending.getPhone()).isEqualTo("+255617812845");
+        assertThat(pendingCustomer.getPhoneNumber()).isEqualTo("+255617812845");
+    }
+
+    @Test
+    void aFinishedAccountStillBlocksTheSameEmailOrPhone() {
+        UUID userId = UUID.randomUUID();
+        UserEntity active = UserEntity.builder().id(userId).email("zaid@example.com").phone("+255617812844").status(UserStatus.ACTIVE).pinHash("hash").build();
+        when(phoneNumberNormalizer.normalize("0617812844")).thenReturn("+255617812844");
+        when(userRepository.findByPhone("+255617812844")).thenReturn(Optional.of(active));
+        when(userRepository.findByEmail("zaid@example.com")).thenReturn(Optional.of(active));
+
+        assertThatThrownBy(() -> customerService.registerCustomer(request("zaid@example.com", "0617812844")))
+                .isInstanceOf(DuplicationResourceException.class).hasMessage("Email already exists");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void anEmailOfSomeoneElsesAccountIsRefusedEvenWhenTheNewRegistrationReusesAnotherRecord() {
+        UUID mine = UUID.randomUUID();
+        UserEntity pending = unfinishedUser(mine, "old@example.com");
+        UserEntity other = UserEntity.builder().id(UUID.randomUUID()).email("taken@example.com").phone("+255712000000").status(UserStatus.ACTIVE).pinHash("hash").build();
+        CustomerEntity pendingCustomer = CustomerEntity.builder().status(CustomerStatus.PENDING).build();
+        when(phoneNumberNormalizer.normalize("0617812844")).thenReturn("+255617812844");
+        when(userRepository.findByPhone("+255617812844")).thenReturn(Optional.of(pending));
+        when(userRepository.findByEmail("taken@example.com")).thenReturn(Optional.of(other));
+        when(customerRepository.findByUserId(mine)).thenReturn(Optional.of(pendingCustomer));
+
+        assertThatThrownBy(() -> customerService.registerCustomer(request("taken@example.com", "0617812844")))
+                .isInstanceOf(DuplicationResourceException.class).hasMessage("Email already exists");
+        verify(userRepository, never()).save(any());
+    }
+
     @Test
     void activateCustomerSetsStatusActive() {
         UUID userId = UUID.randomUUID();
