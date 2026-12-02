@@ -72,6 +72,15 @@ public class LedgerBookService {
     }
 
     @Transactional(readOnly = true)
+    public JournalEntryResponse entry(String reference) {
+        TransactionJournalEntity j = journals.findByReferenceNumber(reference == null ? "" : reference.trim())
+                .orElseThrow(() -> new BadRequestException("Journal entry not found"));
+        Map<UUID, WalletEntity> byId = new HashMap<>();
+        wallets.findAllById(j.getLines().stream().map(TransactionJournalLineEntity::getWalletId).distinct().toList()).forEach((w) -> byId.put(w.getId(), w));
+        return toEntry(j, byId);
+    }
+
+    @Transactional(readOnly = true)
     public TrialBalanceResponse trialBalance() {
         Map<UUID, WalletEntity> byId = new HashMap<>();
         wallets.findAll().forEach((w) -> byId.put(w.getId(), w));
@@ -135,7 +144,7 @@ public class LedgerBookService {
                     w == null ? null : label(w.getWalletType()), l.getEntryType().name(), l.getAmount()));
         }
         // Debits first, then credits, the way a journal is written.
-        out.sort((a, b) -> a.entryType().compareTo(b.entryType()));
+        out.sort((a, b) -> b.entryType().compareTo(a.entryType()));
         return new JournalEntryResponse(j.getReferenceNumber(), j.getTransactionType().name(), j.getDescription(),
                 j.getCreatedBy() == null ? null : j.getCreatedBy().getLoginUsername(), j.getCreatedAt(), total, out);
     }

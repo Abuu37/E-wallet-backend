@@ -19,6 +19,9 @@ public interface TransactionJournalRepository extends JpaRepository<TransactionJ
 
     boolean existsByReferenceNumber(String referenceNumber);
 
+    @EntityGraph(attributePaths = { "lines", "createdBy" })
+    java.util.Optional<TransactionJournalEntity> findByReferenceNumber(String referenceNumber);
+
     /** One page of journal ids, newest first. The lines are loaded separately so paging stays in the database. */
     @Query(value = """
             SELECT j.id FROM TransactionJournalEntity j
