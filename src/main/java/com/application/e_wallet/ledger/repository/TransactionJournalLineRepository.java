@@ -29,6 +29,10 @@ public interface TransactionJournalLineRepository extends JpaRepository<Transact
     List<TransactionJournalLineEntity> findAroundTime(@Param("walletIds") java.util.Collection<UUID> walletIds,
                                                       @Param("from") java.time.OffsetDateTime from, @Param("to") java.time.OffsetDateTime to);
 
+    /** Total debits and credits posted to each wallet: [walletId, entryType, sum]. */
+    @Query("SELECT l.walletId, l.entryType, SUM(l.amount) FROM TransactionJournalLineEntity l GROUP BY l.walletId, l.entryType")
+    List<Object[]> sumByWalletAndEntry();
+
     @Query("SELECT COALESCE(SUM(l.amount), 0) FROM TransactionJournalLineEntity l WHERE l.entryType = :entryType")
     BigDecimal sumAmountByEntryType(@Param("entryType") EntryType entryType);
 }
