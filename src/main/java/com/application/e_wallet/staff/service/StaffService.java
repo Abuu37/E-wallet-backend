@@ -292,6 +292,8 @@ public class StaffService {
         StaffEntity staff = staffRepository.findByUserId(userId).orElseThrow(() -> new BadRequestException("Staff member not found"));
         String full = java.util.stream.Stream.of(staff.getFirstName(), staff.getMiddleName(), staff.getLastName())
                 .filter(part -> part != null && !part.isBlank()).collect(java.util.stream.Collectors.joining(" "));
-        return new com.application.e_wallet.staff.dto.StaffProfileResponse(full, staff.getFirstName(), staff.getJobTitle());
+        return new com.application.e_wallet.staff.dto.StaffProfileResponse(full, staff.getFirstName(), staff.getJobTitle(), staff.getStaffNo(), staff.getEmail(),
+                staff.getPhoneNumber(), staff.getUser() != null && staff.getUser().getRole() != null ? staff.getUser().getRole().getName() : null,
+                staff.getStatus() == null ? null : staff.getStatus().name(), staff.getCreatedAt());
     }
 }
