@@ -41,7 +41,7 @@ public class AgentController {
     private final AgentService agentService;
 
     @PostMapping("/onboard")
-    @PreAuthorize("hasAuthority('USER_CREATE')")
+    @PreAuthorize("hasAuthority('AGENT_ONBOARD')")
     public ResponseEntity<ApiResponse<AgentOnboardResponse>> onboardAgent(
             @Valid @RequestBody AgentCreationRequest request, Authentication authentication
     ) {
@@ -86,7 +86,7 @@ public class AgentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('AGENT_RECORDS_VIEW')")
     public ResponseEntity<ApiResponse<AgentListResponse>> listAgents(
             @RequestParam(required = false) AgentStatus status,
             @RequestParam(defaultValue = "0") int page,
@@ -106,7 +106,7 @@ public class AgentController {
     }
 
     @GetMapping("/{agentId}")
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('AGENT_RECORDS_VIEW')")
     public ResponseEntity<ApiResponse<AgentDetailResponse>> listAgent(@PathVariable UUID agentId) {
         AgentDetailResponse response = agentService.listAgent(agentId);
 
@@ -121,7 +121,7 @@ public class AgentController {
     }
 
     @PutMapping("/{agentId}")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('AGENT_UPDATE')")
     public ResponseEntity<ApiResponse<AgentUpdateResponse>> updateAgent(
             @PathVariable UUID agentId,
             @Valid @RequestBody AgentUpdateRequest request
@@ -140,14 +140,14 @@ public class AgentController {
 
     /** Agents have no NIDA on file, so a forgotten PIN is reset by an administrator. */
     @PostMapping("/{agentId}/reset-pin")
-    @PreAuthorize("hasAuthority('AGENT_MANAGE')")
+    @PreAuthorize("hasAuthority('AGENT_PIN_RESET')")
     public ResponseEntity<Void> resetPin(@PathVariable UUID agentId) {
         agentService.resetPin(agentId);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{agentId}/status")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('AGENT_UPDATE')")
     public ResponseEntity<ApiResponse<AgentUpdateResponse>> updateAgentStatus(
             @PathVariable UUID agentId,
             @Valid @RequestBody AgentStatusUpdateRequest request
@@ -165,7 +165,7 @@ public class AgentController {
     }
 
     @DeleteMapping("/{agentId}")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('AGENT_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> deactivateAgent(@PathVariable UUID agentId) {
         agentService.deactivateAgent(agentId);
 

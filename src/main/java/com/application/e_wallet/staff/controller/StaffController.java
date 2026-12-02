@@ -36,7 +36,7 @@ public class StaffController {
     private final StaffService staffService;
 
     @PostMapping("/onboard")
-    @PreAuthorize("hasAuthority('USER_CREATE')")
+    @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     public ResponseEntity<ApiResponse<StaffOnboardResponse>> onboardStaff(
             @Valid @RequestBody StaffCreationRequest request, Authentication authentication
     ) {
@@ -56,7 +56,7 @@ public class StaffController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('STAFF_VIEW')")
     public ResponseEntity<ApiResponse<List<StaffSummaryResponse>>> listStaff() {
         List<StaffSummaryResponse> response = staffService.listStaff();
 
@@ -80,7 +80,7 @@ public class StaffController {
     }
 
     @GetMapping("/{staffId}")
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('STAFF_VIEW')")
     public ResponseEntity<ApiResponse<StaffDetailResponse>> getStaff(@PathVariable UUID staffId) {
         StaffDetailResponse response = staffService.getStaff(staffId);
 
@@ -95,12 +95,14 @@ public class StaffController {
     }
 
     @PutMapping("/{staffId}")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     public ResponseEntity<ApiResponse<StaffUpdateResponse>> updateStaff(
             @PathVariable UUID staffId,
-            @Valid @RequestBody StaffUpdateRequest request
+            @Valid @RequestBody StaffUpdateRequest request,
+            Authentication authentication
     ) {
-        StaffUpdateResponse response = staffService.updateStaff(staffId, request);
+        AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
+        StaffUpdateResponse response = staffService.updateStaff(principal.userId(), staffId, request);
 
         ApiResponse<StaffUpdateResponse> body = ApiResponse.<StaffUpdateResponse>builder()
                 .timestamp(Instant.now())
@@ -113,7 +115,7 @@ public class StaffController {
     }
 
     @DeleteMapping("/{staffId}")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     public ResponseEntity<ApiResponse<Void>> deactivateStaff(@PathVariable UUID staffId) {
         staffService.deactivateStaff(staffId);
 

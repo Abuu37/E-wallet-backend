@@ -37,6 +37,11 @@ public class PermissionEntity {
     @Column(nullable = false, length = 100)
     private String description;
 
+    /** STAFF permissions are ticked on the Roles screen; SELF ones belong to agents and customers and are fixed. */
+    @Column(nullable = false, length = 10)
+    @Builder.Default
+    private String audience = "SELF";
+
     @ManyToMany(mappedBy = "permissions")
     private Set<RoleEntity> roles = new HashSet<>();
 

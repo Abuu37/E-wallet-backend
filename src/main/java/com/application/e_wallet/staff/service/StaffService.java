@@ -8,6 +8,7 @@ import com.application.e_wallet.otp.service.EmailService;
 import com.application.e_wallet.otp.service.OtpGenerator;
 import com.application.e_wallet.role.entity.RoleEntity;
 import com.application.e_wallet.role.repository.RoleRepository;
+import com.application.e_wallet.role.service.RoleService;
 import com.application.e_wallet.staff.dto.StaffCreationRequest;
 import com.application.e_wallet.staff.dto.StaffDetailResponse;
 import com.application.e_wallet.staff.dto.StaffOnboardResponse;
@@ -34,7 +35,6 @@ public class StaffService {
     private final com.application.e_wallet.common.identifier.IdentifierService identifierService;
 
     private static final int ONE_TIME_PIN_LENGTH = 4;
-    private static final String STAFF_ROLE = "ADMIN";
 
     private final StaffRepository staffRepository;
     private final UserRepository userRepository;
@@ -61,11 +61,15 @@ public class StaffService {
             throw new DuplicationResourceException("Phone already exists");
         }
 
-        RoleEntity staffRole = roleRepository.findByName(STAFF_ROLE)
-                .orElseThrow(() -> new IllegalStateException("ADMIN role not found"));
-
         UserEntity admin = userRepository.findById(adminUserId)
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
+
+        String roleName = chosenRole(request.role());
+        if (RoleService.ADMIN_ROLE.equals(roleName) && !isAdmin(admin)) {
+            throw new BadRequestException("Only an admin can create another admin.");
+        }
+        RoleEntity staffRole = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new IllegalStateException(roleName + " role not found"));
 
         String middleName = request.middleName() != null ? request.middleName().trim() : "";
         String oneTimePin = otpGenerator.generate(ONE_TIME_PIN_LENGTH);
@@ -122,8 +126,12 @@ public class StaffService {
 
     //====================== UPDATE STAFF ======================== //
     @Transactional
-    public StaffUpdateResponse updateStaff(UUID staffId, StaffUpdateRequest request) {
+    public StaffUpdateResponse updateStaff(UUID actorId, UUID staffId, StaffUpdateRequest request) {
         StaffEntity staff = findStaffOrThrow(staffId);
+
+        if (request.role() != null && !request.role().isBlank()) {
+            changeRole(actorId, staff, chosenRole(request.role()));
+        }
 
         staff.setFirstName(request.firstName().trim());
         staff.setMiddleName(request.middleName() != null ? request.middleName().trim() : "");
@@ -175,6 +183,44 @@ public class StaffService {
         );
     }
 
+    private static String chosenRole(String requested) {
+        String name = requested == null || requested.isBlank() ? RoleService.STAFF_ROLE : requested.trim().toUpperCase();
+        if (!RoleService.ADMIN_ROLE.equals(name) && !RoleService.STAFF_ROLE.equals(name)) {
+            throw new BadRequestException("Choose ADMIN or STAFF.");
+        }
+        return name;
+    }
+
+    private static boolean isAdmin(UserEntity user) {
+        return user.getRole() != null && RoleService.ADMIN_ROLE.equals(user.getRole().getName());
+    }
+
+    /** Moving someone between ADMIN and STAFF: admins only, never your own role, and never the last admin. */
+    private void changeRole(UUID actorId, StaffEntity staff, String roleName) {
+        UserEntity target = staff.getUser();
+        if (target == null || target.getRole() == null || roleName.equals(target.getRole().getName())) {
+            return;
+        }
+        UserEntity actor = userRepository.findById(actorId)
+                .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
+        if (!isAdmin(actor)) {
+            throw new BadRequestException("Only an admin can change a staff member's role.");
+        }
+        if (target.getId() != null && target.getId().equals(actorId)) {
+            throw new BadRequestException("You cannot change your own role.");
+        }
+        RoleEntity newRole = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new IllegalStateException(roleName + " role not found"));
+        if (isAdmin(target) && userRepository.countByRoleId(target.getRole().getId()) <= 1) {
+            throw new BadRequestException("At least one admin must remain.");
+        }
+        String before = target.getRole().getName();
+        target.setRole(newRole);
+        userRepository.save(target);
+        auditService.record(actorId, "STAFF_ROLE_CHANGE", "STAFF", staff.getId(),
+                java.util.Map.of("staff", staff.getStaffNo(), "role", before), java.util.Map.of("staff", staff.getStaffNo(), "role", roleName), null, null);
+    }
+
     private StaffDetailResponse toDetailResponse(StaffEntity staff) {
         return new StaffDetailResponse(
                 staff.getId(),
@@ -188,7 +234,8 @@ public class StaffService {
                 staff.getJobTitle(),
                 staff.getStatus().name(),
                 staff.getCreatedAt(),
-                staff.getUpdatedAt()
+                staff.getUpdatedAt(),
+                staff.getUser() != null && staff.getUser().getRole() != null ? staff.getUser().getRole().getName() : null
         );
     }
 

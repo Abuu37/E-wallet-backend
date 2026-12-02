@@ -16,7 +16,8 @@ public record StaffUpdateRequest(
         String lastName,
 
         @NotBlank
-        String jobTitle
-
+        String jobTitle,
+        /** ADMIN or STAFF; only an admin can change it. Left out means unchanged. */
+        String role
 ) {
 }

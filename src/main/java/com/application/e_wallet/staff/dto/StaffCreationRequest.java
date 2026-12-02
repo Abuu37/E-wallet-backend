@@ -22,7 +22,8 @@ public record StaffCreationRequest(
         String phone,
 
         @NotBlank
-        String jobTitle
-
+        String jobTitle,
+        /** ADMIN or STAFF. Left out means STAFF. */
+        String role
 ) {
 }

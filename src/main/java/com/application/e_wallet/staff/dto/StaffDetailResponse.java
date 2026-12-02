@@ -15,6 +15,7 @@ public record StaffDetailResponse(
         String jobTitle,
         String status,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        String roleName
 ) {
 }

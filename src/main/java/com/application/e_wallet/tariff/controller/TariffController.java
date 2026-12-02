@@ -31,7 +31,7 @@ public class TariffController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('CHARGE_VIEW')")
+    @PreAuthorize("hasAuthority('TARIFF_VIEW')")
     public ResponseEntity<ApiResponse<List<TariffBandItem>>> list() {
         return ResponseEntity.ok(ApiResponse.<List<TariffBandItem>>builder()
                 .timestamp(Instant.now())

@@ -64,13 +64,13 @@ class StaffServiceTest {
     @Test
     void createStaffBuildsUserAndStaffProfileWithCreatedBy() {
         StaffCreationRequest request = new StaffCreationRequest(
-                "Jane", "M", "Doe", "jane.doe@example.com", "0712345678", "Accountant"
+                "Jane", "M", "Doe", "jane.doe@example.com", "0712345678", "Accountant", "ADMIN"
         );
 
         RoleEntity adminRole = RoleEntity.builder().id(UUID.randomUUID()).name("ADMIN").build();
 
         UUID adminUserId = UUID.randomUUID();
-        UserEntity admin = UserEntity.builder().id(adminUserId).build();
+        UserEntity admin = UserEntity.builder().id(adminUserId).role(adminRole).build();
 
         lenient().when(userRepository.existsByEmail(anyString())).thenReturn(false);
         lenient().when(userRepository.existsByPhone(anyString())).thenReturn(false);
@@ -134,9 +134,9 @@ class StaffServiceTest {
         when(staffRepository.findById(staffId)).thenReturn(Optional.of(staff));
         when(staffRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        StaffUpdateRequest request = new StaffUpdateRequest("New", "N", "Name", "Senior Accountant");
+        StaffUpdateRequest request = new StaffUpdateRequest("New", "N", "Name", "Senior Accountant", null);
 
-        StaffUpdateResponse response = staffService.updateStaff(staffId, request);
+        StaffUpdateResponse response = staffService.updateStaff(UUID.randomUUID(), staffId, request);
 
         assertThat(response.firstName()).isEqualTo("New");
         assertThat(response.jobTitle()).isEqualTo("Senior Accountant");
@@ -179,5 +179,102 @@ class StaffServiceTest {
         org.mockito.Mockito.verify(userSessionRepository).deleteAllByUserId(user.getId());
         org.mockito.Mockito.verify(notifier).notify(org.mockito.ArgumentMatchers.eq(com.application.e_wallet.notification.NotificationKey.S5),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.argThat(p -> "7391".equals(p.get("pin"))));
+    }
+
+    private UserEntity userWithRole(String roleName) {
+        return UserEntity.builder().id(UUID.randomUUID()).role(RoleEntity.builder().id(UUID.randomUUID()).name(roleName).build()).build();
+    }
+
+    private void stubOnboarding(UserEntity creator, RoleEntity role) {
+        lenient().when(userRepository.existsByEmail(anyString())).thenReturn(false);
+        lenient().when(userRepository.existsByPhone(anyString())).thenReturn(false);
+        when(phoneNumberNormalizer.normalize(anyString())).thenReturn("+255712345679");
+        when(userRepository.findById(creator.getId())).thenReturn(Optional.of(creator));
+        lenient().when(roleRepository.findByName(role.getName())).thenReturn(Optional.of(role));
+        lenient().when(otpGenerator.generate(4)).thenReturn("1234");
+        lenient().when(pinEncoder.encode(anyString())).thenReturn("hash");
+        lenient().when(userRepository.save(any())).thenAnswer(inv -> { UserEntity u = inv.getArgument(0); u.setId(UUID.randomUUID()); return u; });
+        lenient().when(staffRepository.save(any())).thenAnswer(inv -> { StaffEntity st = inv.getArgument(0); st.setId(UUID.randomUUID()); return st; });
+    }
+
+    @Test
+    void newStaffAreStaffByDefaultNotAdmins() {
+        UserEntity creator = userWithRole("ADMIN");
+        RoleEntity staffRole = RoleEntity.builder().id(UUID.randomUUID()).name("STAFF").build();
+        stubOnboarding(creator, staffRole);
+
+        staffService.createStaff(creator.getId(), new StaffCreationRequest("Amina", null, "Said", "amina@example.com", "0712345679", "Support", null));
+
+        ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole().getName()).isEqualTo("STAFF");
+    }
+
+    @Test
+    void onlyAnAdminCanCreateAnotherAdmin() {
+        UserEntity creator = userWithRole("STAFF");
+        RoleEntity adminRole = RoleEntity.builder().id(UUID.randomUUID()).name("ADMIN").build();
+        stubOnboarding(creator, adminRole);
+
+        assertThatThrownBy(() -> staffService.createStaff(creator.getId(), new StaffCreationRequest("Amina", null, "Said", "amina@example.com", "0712345679", "Support", "ADMIN")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Only an admin");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void onlyAdminAndStaffAreOffered() {
+        UserEntity creator = userWithRole("ADMIN");
+        stubOnboarding(creator, RoleEntity.builder().id(UUID.randomUUID()).name("STAFF").build());
+
+        assertThatThrownBy(() -> staffService.createStaff(creator.getId(), new StaffCreationRequest("Amina", null, "Said", "amina@example.com", "0712345679", "Support", "AGENT")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Choose ADMIN or STAFF");
+    }
+
+    private StaffEntity staffOf(UserEntity user) {
+        return StaffEntity.builder().id(UUID.randomUUID()).user(user).staffNo("ST-0009").firstName("A").middleName("").lastName("B").jobTitle("Clerk").status(StaffStatus.ACTIVE).build();
+    }
+
+    @Test
+    void anAdminCanMoveSomeoneFromStaffToAdminAndItIsAudited() {
+        UserEntity actor = userWithRole("ADMIN");
+        UserEntity target = userWithRole("STAFF");
+        StaffEntity staff = staffOf(target);
+        RoleEntity adminRole = RoleEntity.builder().id(UUID.randomUUID()).name("ADMIN").build();
+        when(staffRepository.findById(staff.getId())).thenReturn(Optional.of(staff));
+        when(staffRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(actor.getId())).thenReturn(Optional.of(actor));
+        when(roleRepository.findByName("ADMIN")).thenReturn(Optional.of(adminRole));
+
+        staffService.updateStaff(actor.getId(), staff.getId(), new StaffUpdateRequest("A", null, "B", "Clerk", "ADMIN"));
+
+        assertThat(target.getRole()).isSameAs(adminRole);
+        verify(auditService).record(org.mockito.ArgumentMatchers.eq(actor.getId()), org.mockito.ArgumentMatchers.eq("STAFF_ROLE_CHANGE"), org.mockito.ArgumentMatchers.eq("STAFF"),
+                org.mockito.ArgumentMatchers.eq(staff.getId()), any(), any(), any(), any());
+    }
+
+    @Test
+    void aStaffMemberCannotChangeRolesYouCannotChangeYourOwnAndTheLastAdminStays() {
+        UserEntity staffActor = userWithRole("STAFF");
+        UserEntity target = userWithRole("STAFF");
+        StaffEntity staff = staffOf(target);
+        when(staffRepository.findById(staff.getId())).thenReturn(Optional.of(staff));
+        when(userRepository.findById(staffActor.getId())).thenReturn(Optional.of(staffActor));
+        when(roleRepository.findByName(anyString())).thenAnswer(inv -> Optional.of(RoleEntity.builder().id(UUID.randomUUID()).name(inv.getArgument(0)).build()));
+        assertThatThrownBy(() -> staffService.updateStaff(staffActor.getId(), staff.getId(), new StaffUpdateRequest("A", null, "B", "Clerk", "ADMIN")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Only an admin");
+
+        UserEntity admin = userWithRole("ADMIN");
+        StaffEntity self = staffOf(admin);
+        when(staffRepository.findById(self.getId())).thenReturn(Optional.of(self));
+        when(userRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+        assertThatThrownBy(() -> staffService.updateStaff(admin.getId(), self.getId(), new StaffUpdateRequest("A", null, "B", "Clerk", "STAFF")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("your own role");
+
+        UserEntity otherAdmin = userWithRole("ADMIN");
+        StaffEntity lastAdmin = staffOf(otherAdmin);
+        when(staffRepository.findById(lastAdmin.getId())).thenReturn(Optional.of(lastAdmin));
+        when(userRepository.countByRoleId(otherAdmin.getRole().getId())).thenReturn(1L);
+        assertThatThrownBy(() -> staffService.updateStaff(admin.getId(), lastAdmin.getId(), new StaffUpdateRequest("A", null, "B", "Clerk", "STAFF")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("At least one admin");
     }
 }

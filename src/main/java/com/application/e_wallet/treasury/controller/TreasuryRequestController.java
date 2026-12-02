@@ -26,7 +26,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TreasuryRequestController {
 
-    private static final String MANAGE_AUTHORITY = "FLOAT_MANAGE";
+    private static final String MANAGE_AUTHORITY = "TREASURY_APPROVE";
     private final TreasuryRequestService treasuryRequestService;
     private final com.application.e_wallet.common.idempotency.IdempotencyService idempotencyService;
 
@@ -50,7 +50,7 @@ public class TreasuryRequestController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('FLOAT_VIEW')")
+    @PreAuthorize("hasAuthority('TREASURY_VIEW')")
     public ResponseEntity<ApiResponse<TreasuryRequestListResponse>> listRequests(
             @RequestParam(required = false) RequestStatus status,
             @RequestParam(defaultValue = "0") int page,
@@ -73,7 +73,7 @@ public class TreasuryRequestController {
 
 
     @GetMapping("/{requestId}")
-    @PreAuthorize("hasAuthority('FLOAT_VIEW')")
+    @PreAuthorize("hasAuthority('TREASURY_VIEW')")
     public ResponseEntity<ApiResponse<TreasuryRequestResponse>> getRequest(@PathVariable UUID requestId, Authentication authentication) {
 
         AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
@@ -90,7 +90,7 @@ public class TreasuryRequestController {
     }
 
     @PostMapping("/{requestId}/approve")
-    @PreAuthorize("hasAuthority('FLOAT_MANAGE')")
+    @PreAuthorize("hasAuthority('TREASURY_APPROVE')")
     public ResponseEntity<ApiResponse<TreasuryRequestResponse>> approveRequest(
             @PathVariable UUID requestId,
             @org.springframework.web.bind.annotation.RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
@@ -111,7 +111,7 @@ public class TreasuryRequestController {
     }
 
     @PostMapping("/{requestId}/reject")
-    @PreAuthorize("hasAuthority('FLOAT_MANAGE')")
+    @PreAuthorize("hasAuthority('TREASURY_APPROVE')")
     public ResponseEntity<ApiResponse<TreasuryRequestResponse>> rejectRequest(
             @PathVariable UUID requestId,
             @Valid @RequestBody TreasuryRequestDecisionRequest request,

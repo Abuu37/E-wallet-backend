@@ -2,7 +2,6 @@ package com.application.e_wallet.role.controller;
 
 import com.application.e_wallet.auth.service.RateLimitingService;
 import com.application.e_wallet.common.dto.ApiResponse;
-import com.application.e_wallet.role.dto.CreateRoleRequest;
 import com.application.e_wallet.role.dto.RoleItem;
 import com.application.e_wallet.role.dto.RoleListResponse;
 import com.application.e_wallet.role.dto.UpdateRolePermissionsRequest;
@@ -41,7 +40,7 @@ public class RoleController {
     }
 
     @PutMapping("/{roleId}/permissions")
-    @PreAuthorize("hasAuthority('ROLE_ASSIGN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<RoleItem>> updatePermissions(
             @PathVariable UUID roleId, @Valid @RequestBody UpdateRolePermissionsRequest request,
             Authentication authentication, HttpServletRequest http) {
@@ -49,16 +48,6 @@ public class RoleController {
         rateLimitingService.enforce(http.getRemoteAddr(), "roles:" + principal.userId());
         RoleItem item = roleService.updatePermissions(principal.userId(), roleId, request.permissions(), request.reason(), http.getRemoteAddr());
         return ResponseEntity.ok(ok("Role permissions updated. Signed-in users receive the change within 15 minutes.", item));
-    }
-
-    @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_ASSIGN')")
-    public ResponseEntity<ApiResponse<RoleItem>> create(
-            @Valid @RequestBody CreateRoleRequest request, Authentication authentication, HttpServletRequest http) {
-        AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
-        rateLimitingService.enforce(http.getRemoteAddr(), "roles:" + principal.userId());
-        RoleItem item = roleService.createRole(principal.userId(), request.name(), request.description(), http.getRemoteAddr());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ok("Role created", item));
     }
 
     private static <T> ApiResponse<T> ok(String message, T data) {

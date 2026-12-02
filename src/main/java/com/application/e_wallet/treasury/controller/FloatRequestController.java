@@ -63,9 +63,9 @@ public class FloatRequestController {
     }
 
     @GetMapping("/api/v1/treasury/requests/{requestId}/slip")
-    @PreAuthorize("hasAnyAuthority('FLOAT_VIEW', 'REQUEST_FLOAT')")
+    @PreAuthorize("hasAnyAuthority('TREASURY_VIEW', 'REQUEST_FLOAT')")
     public ResponseEntity<byte[]> slip(@PathVariable UUID requestId, Authentication authentication) {
-        boolean canManage = authentication.getAuthorities().stream().anyMatch(a -> "FLOAT_MANAGE".equals(a.getAuthority()));
+        boolean canManage = authentication.getAuthorities().stream().anyMatch(a -> "TREASURY_APPROVE".equals(a.getAuthority()));
         SlipStorage.Loaded loaded = floatRequests.slip(requestId, userId(authentication), canManage);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(loaded.contentType()))

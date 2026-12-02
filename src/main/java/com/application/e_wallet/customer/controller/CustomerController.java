@@ -82,7 +82,7 @@ public class CustomerController {
 
     //list all customers
     @GetMapping
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('CUSTOMER_RECORDS_VIEW')")
     public ResponseEntity<ApiResponse<CustomerListResponse>> listCustomers(
             @RequestParam(required = false) CustomerStatus status,
             @RequestParam(defaultValue = "0") int page,
@@ -103,7 +103,7 @@ public class CustomerController {
 
     //for the admin to view customer by id
     @GetMapping("/{customerId}")
-    @PreAuthorize("hasAuthority('USER_VIEW')")
+    @PreAuthorize("hasAuthority('CUSTOMER_RECORDS_VIEW')")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> getCustomer(@PathVariable UUID customerId) {
         CustomerProfileResponse response = customerService.getCustomer(customerId);
 
@@ -119,7 +119,7 @@ public class CustomerController {
 
     //for the admin to change a customer's status
     @PatchMapping("/{customerId}/status")
-    @PreAuthorize("hasAuthority('USER_UPDATE')")
+    @PreAuthorize("hasAuthority('CUSTOMER_LOCK')")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateCustomerStatus(
             @PathVariable UUID customerId,
             @Valid @RequestBody CustomerStatusUpdateRequest request
