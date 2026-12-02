@@ -20,6 +20,9 @@ public interface WalletRepository extends JpaRepository<WalletEntity, UUID> {
 
     Optional<WalletEntity> findByWalletType(WalletType walletType);
 
+    @Query("SELECT w FROM WalletEntity w WHERE w.user.id = :userId")
+    java.util.List<WalletEntity> findAllByUserId(@Param("userId") UUID userId);
+
     // Method names end in "ForUpdate" to signal pessimistic locking to callers; the suffix is
     // not derivable by Spring Data's query parser, so the query is spelled out explicitly here
     // rather than relying on name-derivation (which would fail at startup on "ForUpdate").

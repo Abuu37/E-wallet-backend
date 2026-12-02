@@ -42,7 +42,10 @@ public class OtpService {
     //============ Generate Otp =============== //
     public String generateAndStoreOtp(UserEntity user) {
         try {
+            // Hibernate flushes inserts before deletes regardless of call order, so without this flush the
+            // insert below races the delete above and trips uk_otp_verification_user on a second OTP for the user.
             otpVerificationRepository.deleteByUser(user);
+            otpVerificationRepository.flush();
 
             String otp = otpGenerator.generate(otpProperties.getLength());
 
@@ -59,7 +62,7 @@ public class OtpService {
             log.info("OTP generated for user {} (expiresAt={})", user.getId(), verification.getExpiresAt());
             return otp;
         } catch (Exception e) {
-            log.error("  error ======{}", e.getMessage());
+            log.error("============= error ======{}", e.getMessage());
             throw new BadRequestException(e.getMessage());
         }
     }
@@ -126,7 +129,7 @@ public class OtpService {
         user.setStatus(UserStatus.AWAITING_PIN);
         userRepository.save(user);
 
-        log.info("OTP verified for user {}", user.getId());
+        log.info("========== OTP verified for user {} ============", user.getId());
     }
 
     private Optional<UserEntity> findByPhone(String phone) {

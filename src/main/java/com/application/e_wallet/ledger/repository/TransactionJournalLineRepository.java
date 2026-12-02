@@ -23,6 +23,12 @@ public interface TransactionJournalLineRepository extends JpaRepository<Transact
     @EntityGraph(attributePaths = "journal")
     List<TransactionJournalLineEntity> findAllByWalletIdOrderByJournal_CreatedAtAscIdAsc(UUID walletId);
 
+    /** Lines touching any of these wallets in a time window, with their journal. */
+    @EntityGraph(attributePaths = "journal")
+    @Query("SELECT l FROM TransactionJournalLineEntity l WHERE l.walletId IN :walletIds AND l.journal.createdAt BETWEEN :from AND :to")
+    List<TransactionJournalLineEntity> findAroundTime(@Param("walletIds") java.util.Collection<UUID> walletIds,
+                                                      @Param("from") java.time.OffsetDateTime from, @Param("to") java.time.OffsetDateTime to);
+
     @Query("SELECT COALESCE(SUM(l.amount), 0) FROM TransactionJournalLineEntity l WHERE l.entryType = :entryType")
     BigDecimal sumAmountByEntryType(@Param("entryType") EntryType entryType);
 }

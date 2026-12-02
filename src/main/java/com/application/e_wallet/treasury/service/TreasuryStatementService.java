@@ -43,10 +43,17 @@ public class TreasuryStatementService {
             case "COMMISSION", "COMMISSION_POOL" -> WalletType.COMMISSION;
             default -> throw new BadRequestException("Choose a wallet: ESCROW, REVENUE, COMPANY_FUNDING or COMMISSION.");
         };
+        WalletEntity wallet = walletRepository.findByWalletType(type).orElseThrow(() -> new IllegalStateException("Wallet not initialized"));
+        return statementFor(wallet, from, to);
+    }
+
+    /** The statement for any one wallet (company, agent or customer): the same ledger maths, a different wallet. */
+    @Transactional(readOnly = true)
+    public StatementResponse statementFor(WalletEntity wallet, LocalDate from, LocalDate to) {
         if (from != null && to != null && to.isBefore(from)) {
             throw new BadRequestException("The end date is before the start date.");
         }
-        WalletEntity wallet = walletRepository.findByWalletType(type).orElseThrow(() -> new IllegalStateException("Wallet not initialized"));
+        WalletType type = wallet.getWalletType();
         boolean escrow = type == WalletType.ESCROW_BANK;
 
         List<TransactionJournalLineEntity> all = journalLines.findAllByWalletIdOrderByJournal_CreatedAtAscIdAsc(wallet.getId());

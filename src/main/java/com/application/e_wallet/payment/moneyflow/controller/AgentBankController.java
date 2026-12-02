@@ -58,8 +58,7 @@ public class AgentBankController {
 
     @PostMapping("/commission/bank-withdraw")
     @PreAuthorize("hasAuthority('AGENT_BANK')")
-    public ResponseEntity<ApiResponse<BankMoveResponse>> commissionToBank(@Valid @RequestBody BankMoveRequest request,
-            @RequestHeader(value = "Idempotency-Key", required = false) String key, Authentication authentication) {
+    public ResponseEntity<ApiResponse<BankMoveResponse>> commissionToBank(@Valid @RequestBody BankMoveRequest request, @RequestHeader(value = "Idempotency-Key", required = false) String key, Authentication authentication) {
         return run("POST /agent/commission/bank-withdraw", "Commission sent to your bank.", request, key, authentication,
                 () -> agentBankService.commissionToBank(request, userId(authentication)));
     }
