@@ -9,6 +9,7 @@ public record StaffSummaryResponse(
         String middleName,
         String lastName,
         String phoneNumber,
+        String email,
         String jobTitle,
         String status,
         String roleName

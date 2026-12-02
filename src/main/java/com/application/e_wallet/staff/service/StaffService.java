@@ -200,6 +200,7 @@ public class StaffService {
                 staff.getMiddleName(),
                 staff.getLastName(),
                 staff.getPhoneNumber(),
+                staff.getEmail(),
                 staff.getJobTitle(),
                 staff.getStatus().name(),
                 staff.getUser().getRole().getName()
