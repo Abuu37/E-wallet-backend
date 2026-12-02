@@ -9,6 +9,8 @@ import java.util.UUID;
 public record AgentDetailResponse(
         UUID agentId,
         String agentNumber,
+        /** The 6-digit number customers type to withdraw cash at this agent. */
+        String tillNumber,
         UUID userId,
         String firstName,
         String middleName,

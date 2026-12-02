@@ -383,6 +383,7 @@ public class AgentService {
         return new AgentDetailResponse(
                 agent.getId(),
                 agent.getAgentNumber(),
+                agent.getTillNumber(),
                 user.getId(),
                 agent.getFirstName(),
                 agent.getMiddleName(),
