@@ -94,6 +94,20 @@ class RoleServiceTest {
     }
 
     @Test
+    void agentAndCustomerAccessIsListedForInformationWithTheirOwnPermissions() {
+        RoleEntity customer = RoleEntity.builder().id(UUID.randomUUID()).name("CUSTOMER").description("Customer")
+                .permissions(new HashSet<>(Set.of(perm("WALLET_VIEW", "WALLET", "SELF")))).build();
+        when(roleRepository.findAll()).thenReturn(List.of(customer, agent, staff, admin));
+
+        RoleListResponse response = service.listRoles();
+
+        assertThat(response.fixedRoles()).extracting("name").containsExactly("AGENT", "CUSTOMER");
+        assertThat(response.fixedRoles().get(0).permissions()).extracting("name").containsExactly("TOPUP_CREATE");
+        assertThat(response.fixedRoles().get(1).permissions()).extracting("name").containsExactly("WALLET_VIEW");
+        assertThat(response.fixedRoles().get(0).userCount()).isEqualTo(2L);
+    }
+
+    @Test
     void anAdminReplacesWhatStaffMayDoAndTheAuditEntryHoldsBeforeAndAfter() {
         service.updatePermissions(adminUser.getId(), staff.getId(), Set.of("DASHBOARD_VIEW", "LEDGER_VIEW"), "Finance needs the ledger", "10.0.0.1");
 

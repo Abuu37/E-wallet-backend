@@ -4,6 +4,7 @@ import com.application.e_wallet.audit.service.AuditService;
 import com.application.e_wallet.common.exception.BadRequestException;
 import com.application.e_wallet.permission.entity.PermissionEntity;
 import com.application.e_wallet.permission.repository.PermissionRepository;
+import com.application.e_wallet.role.dto.FixedRole;
 import com.application.e_wallet.role.dto.ModuleGroup;
 import com.application.e_wallet.role.dto.PermissionItem;
 import com.application.e_wallet.role.dto.RoleItem;
@@ -34,6 +35,7 @@ public class RoleService {
 
     public static final String ADMIN_ROLE = "ADMIN";
     public static final String STAFF_ROLE = "STAFF";
+    private static final List<String> FIXED_ROLES = List.of("AGENT", "CUSTOMER");
     static final String BACK_OFFICE = "STAFF";
 
     private final RoleRepository roleRepository;
@@ -64,7 +66,18 @@ public class RoleService {
                                 .toList()))
                 .toList();
 
-        return new RoleListResponse(roles, modules);
+        // What agents and customers can do is set by the system and shown for information only.
+        List<FixedRole> fixed = roleRepository.findAll().stream()
+                .filter(r -> FIXED_ROLES.contains(r.getName()))
+                .sorted(Comparator.comparing(r -> FIXED_ROLES.indexOf(r.getName())))
+                .map(r -> new FixedRole(r.getName(), r.getDescription(), r.getId() == null ? 0 : userRepository.countByRoleId(r.getId()),
+                        r.getPermissions().stream()
+                                .sorted(Comparator.comparing(PermissionEntity::getName))
+                                .map(p -> new PermissionItem(p.getName(), p.getDescription()))
+                                .toList()))
+                .toList();
+
+        return new RoleListResponse(roles, modules, fixed);
     }
 
     /**
